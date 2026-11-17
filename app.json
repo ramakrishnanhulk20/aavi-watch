@@ -1,0 +1,23 @@
+{
+  "name": "aavi-watch",
+  "version": "0.1.0",
+  "displayName": "Aavi Watch",
+  "description": "Keeps a dated daily count of every covered city's lead water line records, so a falling unknown count shows up.",
+  "license": "MIT",
+  "minKiroCrewVersion": "0.12.2",
+  "platform": { "os": ["linux"] },
+  "permissions": { "cron": true, "storage": true, "network": true },
+  "dependencies": { "commands": ["node"] },
+  "crons": [
+    {
+      "name": "daily-census",
+      "cron_expr": "0 6 * * *",
+      "timezone": "UTC",
+      "command": "node ~/.kiro/crew/apps/aavi-watch/dist/census.mjs",
+      "timeout": 120,
+      "timeout_secs": 130,
+      "persistent_session": false,
+      "silent": true
+    }
+  ]
+}
