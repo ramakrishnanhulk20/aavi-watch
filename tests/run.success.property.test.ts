@@ -5,13 +5,16 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatSummary, run } from '../src/run.js';
 import {
+  KEY,
+  censusEvents,
   genPriorLog,
   genResult,
+  makeDeps,
   makeFakeFiles,
   makeOut,
   makeStubCensus,
+  oneKeyRegistry,
   outLines,
-  stubLoader,
   type Event,
 } from './helpers/doubles.js';
 
@@ -32,12 +35,9 @@ describe('run success', () => {
         const events: Event[] = [];
         const fake = makeFakeFiles({ prior, events });
         const stub = makeStubCensus({ result });
-        const code = await run({
-          loadSources: stubLoader(stub),
-          appFolder: APP,
-          out: makeOut(events),
-          files: fake.files,
-        });
+        const code = await run(
+          makeDeps({ census: stub.census, appFolder: APP, out: makeOut(events), files: fake.files }),
+        );
 
         expect(code).toBe(0);
         const expectedLine = JSON.stringify(result) + '\n';
@@ -61,7 +61,7 @@ describe('run success', () => {
         const names = events.filter((e) => e.type === 'file').map((e) => (e as { call: string }).call);
         expect(names.indexOf('makeDataFolder')).toBeGreaterThanOrEqual(0);
         expect(names.indexOf('makeDataFolder')).toBeLessThan(names.indexOf('append'));
-        const append = events.find((e) => e.type === 'file' && e.call === 'append');
+        const append = events.find((e) => e.type === 'file' && e.call === 'append' && e.path === LOG_PATH);
         expect(append).toMatchObject({ path: LOG_PATH, text: expectedLine });
       }),
       { numRuns: 100 },
@@ -79,24 +79,23 @@ describe('run success', () => {
         const events: Event[] = [];
         const fake = makeFakeFiles({ prior, events });
         const stub = makeStubCensus({ result });
-        const spec = { key: 'detroit-spec-marker' };
-        const code = await run({
-          loadSources: stubLoader(stub, spec),
-          appFolder: APP,
-          out: makeOut(events),
-          files: fake.files,
-        });
+        const registry = oneKeyRegistry();
+        const code = await run(
+          makeDeps({ census: stub.census, registry, appFolder: APP, out: makeOut(events), files: fake.files }),
+        );
 
         expect(code).toBe(0);
         expect(outLines(events)).toStrictEqual([formatSummary(result)]);
         expect(stub.calls).toHaveLength(1);
-        expect(stub.calls[0]).toBe(spec);
+        expect(stub.calls[0]).toBe(registry.get(KEY));
 
-        const returned = events.findIndex((e) => e.type === 'file' && e.call === 'append-returned');
-        const outAt = events.findIndex((e) => e.type === 'out');
+        // Only census.jsonl is under test: the sources.json and fields.jsonl writes are filtered out.
+        const logEvents = censusEvents(events);
+        const returned = logEvents.findIndex((e) => e.type === 'file' && e.call === 'append-returned');
+        const outAt = logEvents.findIndex((e) => e.type === 'out');
         expect(returned).toBeGreaterThanOrEqual(0);
         expect(returned).toBeLessThan(outAt);
-        expect(events.at(-1)?.type).toBe('out');
+        expect(logEvents.at(-1)?.type).toBe('out');
 
         expect(stderrWrite).not.toHaveBeenCalled();
         expect(consoleError).not.toHaveBeenCalled();

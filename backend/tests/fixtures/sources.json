@@ -1,0 +1,9 @@
+{
+  "sources": [
+    { "key": "exampleville", "name": "Exampleville Water", "publisherPage": "https://example.test/exampleville/lead" },
+    { "key": "testford", "name": "Testford Utilities", "publisherPage": "https://example.test/testford/lead-lines" },
+    { "key": "sampletown2", "name": "Sampletown Public Works", "publisherPage": "https://example.test/sampletown/inventory" },
+    { "key": "a", "name": "Short Key City", "publisherPage": "https://example.test/short/lead" },
+    { "key": "abcdefghijklmnopqrstuvwxyz012345", "name": "Long Key City", "publisherPage": "https://example.test/long/lead" }
+  ]
+}

@@ -1,12 +1,19 @@
-import { mkdir, open, rm, stat, truncate } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { Buffer } from 'node:buffer';
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { SourceSpec } from '@aavi/sources';
+import { diffFields, fieldLine, type Field, type FieldListOutcome } from './fields.js';
+import { setFlag } from './flags.js';
+import { buildSourcesList, writeSourcesList } from './sourcesList.js';
 
 export interface CensusResult {
   source: string;
   takenAt: string; // ISO 8601
   version: string;
+  // Present on 0.9.0 results; optional so older shapes still type-check.
+  basis?: string;
   total: number;
   counts: {
     lead: number;
@@ -25,15 +32,16 @@ export interface Files {
   append(path: string, text: string): Promise<number>;
   truncate(path: string, size: number): Promise<void>;
   remove(path: string): Promise<void>;
-}
-
-export interface Sources {
-  census(spec: unknown): Promise<CensusResult>;
-  detroitSpec: unknown;
+  // Resolves to the file's text, or null when the file does not exist.
+  read(path: string): Promise<string | null>;
+  // Replaces the whole file. Readers see the old or the new text, never a mix.
+  write(path: string, text: string): Promise<void>;
 }
 
 export interface Deps {
-  loadSources(): Promise<Sources>;
+  registry: ReadonlyMap<string, SourceSpec>;
+  census(spec: SourceSpec, censusDeps?: unknown): Promise<CensusResult>;
+  queryFieldList(spec: SourceSpec, fieldDeps?: unknown): Promise<FieldListOutcome>;
   appFolder: string;
   out(line: string): void;
   files: Files;
@@ -78,6 +86,25 @@ export function realFiles(): Files {
     async remove(path) {
       await rm(path, { force: true });
     },
+    async read(path) {
+      try {
+        return await readFile(path, 'utf8');
+      } catch (error) {
+        if ((error as { code?: string }).code === 'ENOENT') return null;
+        throw error;
+      }
+    },
+    async write(path, text) {
+      // Same folder, so the rename cannot cross a filesystem.
+      const temp = `${path}.tmp-${randomUUID()}`;
+      try {
+        await writeFile(temp, text, 'utf8');
+        await rename(temp, path);
+      } catch (error) {
+        await rm(temp, { force: true }).catch(() => undefined);
+        throw error;
+      }
+    },
   };
 }
 
@@ -85,16 +112,42 @@ export function appFolderFromUrl(metaUrl: string): string {
   return dirname(dirname(fileURLToPath(metaUrl)));
 }
 
-const KINDS = ['feed-error', 'bad-json', 'transport-limit', 'bad-count', 'no-version', 'bad-spec'] as const;
 
-export function errorLine(e: unknown): string {
+const KINDS = [
+  'feed-error',
+  'bad-json',
+  'transport-limit',
+  'bad-count',
+  'no-version',
+  'bad-spec',
+  'too-many-groups',
+] as const;
+
+export type FailureKind = (typeof KINDS)[number];
+
+export interface FailureLine {
+  source: string;
+  takenAt: string;
+  failure: FailureKind | 'field-list-failed';
+}
+
+function kindOf(e: unknown): FailureKind | null {
   try {
     const kind = typeof e === 'object' && e !== null ? (e as { kind?: unknown }).kind : undefined;
-    if (typeof kind === 'string' && (KINDS as readonly string[]).includes(kind)) return `error: ${kind}`;
+    if (typeof kind === 'string' && (KINDS as readonly string[]).includes(kind)) return kind as FailureKind;
   } catch {
     // A getter that throws is treated like any other unknown failure.
   }
-  return 'error: unexpected';
+  return null;
+}
+
+export function errorLine(e: unknown): string {
+  const kind = kindOf(e);
+  return kind === null ? 'error: unexpected' : `error: ${kind}`;
+}
+
+export function registryOrder(registry: ReadonlyMap<string, SourceSpec>): string[] {
+  return [...registry.keys()];
 }
 
 // Returns true when the line was appended in full. On any failure the log is
@@ -118,24 +171,128 @@ async function writeLine(files: Files, dataDir: string, logPath: string, line: s
   }
 }
 
-export async function run(deps: Deps): Promise<number> {
+interface LastGood {
+  hash: string;
+  fields: Field[];
+}
+
+// Only lines with a hash count, so a field-list-failed line never moves the
+// baseline that later runs compare against.
+function lastSuccessful(text: string | null, key: string): LastGood | null {
+  if (text === null) return null;
+  let found: LastGood | null = null;
+  for (const raw of text.split('\n')) {
+    if (raw === '') continue;
+    try {
+      const v = JSON.parse(raw) as { source?: unknown; hash?: unknown; fields?: unknown };
+      if (v.source === key && typeof v.hash === 'string' && Array.isArray(v.fields)) {
+        found = { hash: v.hash, fields: v.fields as Field[] };
+      }
+    } catch {
+      // A damaged line is skipped.
+    }
+  }
+  return found;
+}
+
+// The census result is copied property by property. Stringifying it whole
+// would store any extra or nested property a source returns, and the product
+// stores counts only.
+function censusLine(result: CensusResult): CensusResult {
+  const c = result.counts;
+  const line: CensusResult = {
+    source: result.source,
+    takenAt: result.takenAt,
+    version: result.version,
+    ...(typeof result.basis === 'string' ? { basis: result.basis } : {}),
+    total: result.total,
+    counts: {
+      lead: c.lead,
+      'galvanized-requiring-replacement': c['galvanized-requiring-replacement'],
+      unknown: c.unknown,
+      'non-lead': c['non-lead'],
+    },
+    rawCounts: Object.fromEntries(
+      Object.entries(result.rawCounts).filter((entry): entry is [string, number] => typeof entry[1] === 'number'),
+    ),
+  };
+  return line;
+}
+
+// Returns true when the key produced a Census_Line.
+async function censusOne(key: string, spec: SourceSpec, deps: Deps, dataDir: string): Promise<boolean> {
+  const logPath = join(dataDir, 'census.jsonl');
+  let ok = false;
   let summary: string;
   let line: string;
   try {
-    const sources = await deps.loadSources();
-    const result = await sources.census(sources.detroitSpec);
+    const result = await deps.census(spec);
     summary = formatSummary(result);
-    line = JSON.stringify(result) + '\n';
+    line = JSON.stringify(censusLine(result)) + '\n';
+    ok = true;
   } catch (e) {
-    deps.out(errorLine(e));
-    return 1;
+    // A thrown error that is not a known kind is stored as bad-spec: the
+    // stored kinds are a fixed list, and a fault inside one spec is the likely cause.
+    const failure: FailureLine = { source: key, takenAt: new Date().toISOString(), failure: kindOf(e) ?? 'bad-spec' };
+    line = JSON.stringify(failure) + '\n';
+    summary = `${key} ${errorLine(e)}`;
   }
-  const dataDir = join(deps.appFolder, 'data');
-  const logPath = join(dataDir, 'census.jsonl');
   if (!(await writeLine(deps.files, dataDir, logPath, line))) {
-    deps.out('error: write-failed');
-    return 1;
+    deps.out(`${key} error: write-failed`);
+    return false;
   }
   deps.out(summary);
-  return 0;
+  return ok;
+}
+
+async function fieldsOne(key: string, spec: SourceSpec, deps: Deps, dataDir: string): Promise<void> {
+  const fieldsPath = join(dataDir, 'fields.jsonl');
+  const flagsPath = join(dataDir, 'flags.json');
+  const previous = lastSuccessful(await deps.files.read(fieldsPath), key);
+  const outcome = await fieldLine(key, spec, deps);
+  if (!(await writeLine(deps.files, dataDir, fieldsPath, JSON.stringify(outcome) + '\n'))) {
+    deps.out(`${key} error: write-failed`);
+    return;
+  }
+  if (!('hash' in outcome) || previous === null || previous.hash === outcome.hash) return;
+  const diff = diffFields(previous.fields, outcome.fields);
+  await setFlag(deps.files, flagsPath, key, {
+    since: outcome.takenAt,
+    oldHash: previous.hash,
+    newHash: outcome.hash,
+    ...diff,
+  });
+  deps.out(`field-change: ${key}`);
+}
+
+export async function run(deps: Deps): Promise<number> {
+  const dataDir = join(deps.appFolder, 'data');
+  let exitCode = 0;
+  try {
+    await deps.files.makeDataFolder(dataDir);
+  } catch {
+    // Each write below reports its own failure.
+  }
+  const listed = await writeSourcesList(
+    deps.files,
+    join(dataDir, 'sources.json'),
+    buildSourcesList(deps.registry),
+    deps.out,
+  );
+  if (!listed) exitCode = 1;
+  for (const key of registryOrder(deps.registry)) {
+    const spec = deps.registry.get(key) as SourceSpec;
+    try {
+      if (!(await censusOne(key, spec, deps, dataDir))) exitCode = 1;
+    } catch {
+      exitCode = 1;
+      deps.out(`${key} error: unexpected`);
+    }
+    try {
+      await fieldsOne(key, spec, deps, dataDir);
+    } catch {
+      deps.out(`${key} error: unexpected`);
+    }
+  }
+  return exitCode;
 }

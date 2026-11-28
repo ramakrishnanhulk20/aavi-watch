@@ -14,24 +14,24 @@ describe("app.json manifest", () => {
 
   it("has exactly the specified top-level fields", () => {
     expect(Object.keys(m).sort()).toEqual(
-      ["crons", "dependencies", "description", "displayName", "license", "minKiroCrewVersion", "name", "permissions", "platform", "version"].sort(),
+      ["agents", "backend", "crons", "dependencies", "description", "displayName", "license", "minKiroCrewVersion", "name", "permissions", "platform", "skills", "ui", "version"].sort(),
     );
   });
 
   it("has the specified scalar values", () => {
     expect(m.name).toBe("aavi-watch");
-    expect(m.version).toBe("0.1.0");
+    expect(m.version).toBe("0.2.0");
     expect(m.displayName).toBe("Aavi Watch");
     expect(m.description).toBe(
       "Keeps a dated daily count of every covered city's lead water line records, so a falling unknown count shows up.",
     );
     expect(m.license).toBe("MIT");
-    expect(m.minKiroCrewVersion).toBe("0.12.2");
+    expect(m.minKiroCrewVersion).toBe("0.13.1");
   });
 
   it("has the specified platform, permissions and dependencies", () => {
     expect(m.platform).toStrictEqual({ os: ["linux"] });
-    expect(m.permissions).toStrictEqual({ cron: true, storage: true, network: true });
+    expect(m.permissions).toStrictEqual({ cron: true, storage: true, network: true, api: ["/api/apps/aavi-watch"] });
     expect((m.permissions as { cron: unknown }).cron).toBe(true);
     expect(m.dependencies).toStrictEqual({ commands: ["node"] });
   });
@@ -43,18 +43,22 @@ describe("app.json manifest", () => {
         cron_expr: "0 6 * * *",
         timezone: "UTC",
         command: "node ~/.kiro/crew/apps/aavi-watch/dist/census.mjs",
-        timeout: 120,
-        timeout_secs: 130,
+        timeout: 900,
+        timeout_secs: 905,
         persistent_session: false,
-        silent: true,
+        silent: false,
       },
     ]);
   });
 
-  it("declares no agents, skills or pages", () => {
-    expect(m).not.toHaveProperty("agents");
-    expect(m).not.toHaveProperty("skills");
-    expect(m).not.toHaveProperty("pages");
+  it("declares the agent, skill, ui page and backend routes", () => {
+    expect(m.agents).toStrictEqual(["agents/onboarder.json"]);
+    expect(m.skills).toStrictEqual(["skills/onboard-city"]);
+    expect(m.ui).toStrictEqual({
+      entry: "dist/index.mjs",
+      pages: [{ route: "/apps/aavi-watch", label: "Aavi Watch" }],
+    });
+    expect(m.backend).toStrictEqual({ hooks: { routes: "backend.routes:register_routes" } });
   });
 });
 
@@ -73,7 +77,7 @@ describe("package.json", () => {
   });
 
   it("pins @aavi/sources to the vendored tarball", () => {
-    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.1.0.tgz");
+    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.9.0.tgz");
   });
 
   it("uses exact versions for every dependency", () => {

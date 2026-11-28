@@ -4,16 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../src/run.js';
 import type { CensusResult } from '../src/run.js';
 import {
+  KEY,
   KINDS,
-  STUB_SPEC,
-  failingLoader,
+  makeDeps,
   makeFakeFiles,
   makeFakeTransport,
   makeOut,
   makeStubCensus,
+  oneKeyRegistry,
   outLines,
   realCensusLoader,
-  stubLoader,
 } from './helpers/doubles.js';
 import type { Event } from './helpers/doubles.js';
 
@@ -26,38 +26,52 @@ const RESULT: CensusResult = {
   rawCounts: { Lead: 1 },
 };
 
+const WRITE_FAILED = `${KEY} error: write-failed`;
+
 describe('run examples', () => {
-  it('calls census once with detroitSpec', async () => {
+  it('calls census once with the registry spec', async () => {
     const events: Event[] = [];
     const stub = makeStubCensus({ result: RESULT });
     const ff = makeFakeFiles({ events });
-    const code = await run({ loadSources: stubLoader(stub), appFolder: 'app', out: makeOut(events), files: ff.files });
+    const registry = oneKeyRegistry();
+    const code = await run(
+      makeDeps({ census: stub.census, registry, appFolder: 'app', out: makeOut(events), files: ff.files }),
+    );
     expect(code).toBe(0);
-    expect(stub.calls).toEqual([STUB_SPEC]);
-    expect(stub.calls[0]).toBe(STUB_SPEC);
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]).toBe(registry.get(KEY));
   });
 
-  it.each(KINDS)('prints error: %s, returns 1, makes no file call', async (kind) => {
+  it.each(KINDS)('prints error: %s, returns 1, appends only the failure line', async (kind) => {
     const events: Event[] = [];
     const stub = makeStubCensus({ failure: { kind, message: 'secret' } });
     const ff = makeFakeFiles({ events });
-    const code = await run({ loadSources: stubLoader(stub), appFolder: 'app', out: makeOut(events), files: ff.files });
+    const code = await run(
+      makeDeps({ census: stub.census, appFolder: 'app', out: makeOut(events), files: ff.files }),
+    );
     expect(code).toBe(1);
-    expect(outLines(events)).toEqual([`error: ${kind}`]);
-    expect(ff.fileCalls()).toBe(0);
+    expect(outLines(events)).toEqual([`${KEY} error: ${kind}`]);
+    // The only calls on census.jsonl are the size check and the append of the failure line.
+    expect(ff.fileCalls()).toBe(2);
+    const lines = ff.state.content.toString('utf8').split('\n');
+    expect(lines).toHaveLength(2);
+    expect(JSON.parse(lines[0] as string)).toMatchObject({ source: KEY, failure: kind });
+    expect(ff.state.content.toString('utf8')).not.toContain('secret');
   });
 
   it('prints write-failed when the rollback itself throws', async () => {
     const events: Event[] = [];
     const ff = makeFakeFiles({ events, prior: 'old\n', fail: 'append-after-partial-write', failRollback: true });
-    const code = await run({
-      loadSources: stubLoader(makeStubCensus({ result: RESULT })),
-      appFolder: 'app',
-      out: makeOut(events),
-      files: ff.files,
-    });
+    const code = await run(
+      makeDeps({
+        census: makeStubCensus({ result: RESULT }).census,
+        appFolder: 'app',
+        out: makeOut(events),
+        files: ff.files,
+      }),
+    );
     expect(code).toBe(1);
-    expect(outLines(events)).toEqual(['error: write-failed']);
+    expect(outLines(events)).toEqual([WRITE_FAILED]);
   });
 
   it.each(['makeDataFolder', 'append-before-write'] as const)(
@@ -65,36 +79,43 @@ describe('run examples', () => {
     async (fail) => {
       const events: Event[] = [];
       const ff = makeFakeFiles({ events, prior: 'old\n', fail });
-      const code = await run({
-        loadSources: stubLoader(makeStubCensus({ result: RESULT })),
-        appFolder: 'app',
-        out: makeOut(events),
-        files: ff.files,
-      });
+      const code = await run(
+        makeDeps({
+          census: makeStubCensus({ result: RESULT }).census,
+          appFolder: 'app',
+          out: makeOut(events),
+          files: ff.files,
+        }),
+      );
       expect(code).toBe(1);
-      expect(outLines(events)).toEqual(['error: write-failed']);
+      // A failing data folder also stops the field line write, which reports the same way.
+      expect(outLines(events)).toEqual(fail === 'makeDataFolder' ? [WRITE_FAILED, WRITE_FAILED] : [WRITE_FAILED]);
       expect(ff.state.content.toString('utf8')).toBe('old\n');
       expect(ff.state.exists).toBe(true);
     },
   );
 
-  it('appends a six-field JSON line from the real census over the Fake_Transport', async () => {
+  it('appends a seven-field JSON line from the real census over the Fake_Transport', async () => {
     const events: Event[] = [];
     const transport = makeFakeTransport();
     const ff = makeFakeFiles({ events });
-    const code = await run({
-      loadSources: () => realCensusLoader(transport),
-      appFolder: 'app',
-      out: makeOut(events),
-      files: ff.files,
-    });
+    const real = await realCensusLoader(transport);
+    const code = await run(
+      makeDeps({
+        census: real.census,
+        registry: oneKeyRegistry(real.detroitSpec),
+        appFolder: 'app',
+        out: makeOut(events),
+        files: ff.files,
+      }),
+    );
     expect(code).toBe(0);
     expect(transport.calls()).toBe(1);
     expect(transport.unexpected).toEqual([]);
     const text = ff.state.content.toString('utf8');
     expect(text.endsWith('\n')).toBe(true);
     const parsed = JSON.parse(text.trimEnd()) as Record<string, unknown>;
-    expect(Object.keys(parsed).sort()).toEqual(['counts', 'rawCounts', 'source', 'takenAt', 'total', 'version']);
+    expect(Object.keys(parsed).sort()).toEqual(['basis', 'counts', 'rawCounts', 'source', 'takenAt', 'total', 'version']);
     expect(outLines(events)).toHaveLength(1);
   });
 });

@@ -10,8 +10,9 @@ import {
   makeFakeFiles,
   makeOut,
   outLines,
-  stubLoader,
+  makeDeps,
   makeStubCensus,
+  KEY,
 } from './helpers/doubles.js';
 import type { Event } from './helpers/doubles.js';
 
@@ -22,14 +23,18 @@ describe('run write failures', () => {
       fc.asyncProperty(genResult, genPriorLog, fc.constantFrom(...FAIL_STEPS), async (result, prior, fail) => {
         const events: Event[] = [];
         const fake = makeFakeFiles({ prior, fail, events });
-        const code = await run({
-          loadSources: stubLoader(makeStubCensus({ result })),
-          appFolder: 'app',
-          out: makeOut(events),
-          files: fake.files,
-        });
+        const code = await run(
+          makeDeps({
+            census: makeStubCensus({ result }).census,
+            appFolder: 'app',
+            out: makeOut(events),
+            files: fake.files,
+          }),
+        );
         expect(code).toBe(1);
-        expect(outLines(events)).toEqual(['error: write-failed']);
+        // A failing data folder also stops the field line write, which reports the same way.
+        const line = `${KEY} error: write-failed`;
+        expect(outLines(events)).toEqual(fail === 'makeDataFolder' ? [line, line] : [line]);
         expect(fake.state.exists).toBe(prior !== null);
         if (prior !== null) expect(fake.state.content.equals(Buffer.from(prior, 'utf8'))).toBe(true);
         else expect(fake.state.content.length).toBe(0);

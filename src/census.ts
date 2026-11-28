@@ -1,8 +1,11 @@
+import * as sources from '@aavi/sources';
 import { appFolderFromUrl, realFiles, run } from './run.js';
 
 try {
   process.exitCode = await run({
-    loadSources: () => import('@aavi/sources'),
+    registry: sources.specs,
+    census: sources.census,
+    queryFieldList: sources.queryFieldList,
     appFolder: appFolderFromUrl(import.meta.url),
     out: (line) => console.log(line),
     files: realFiles(),

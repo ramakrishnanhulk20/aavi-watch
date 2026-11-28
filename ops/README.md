@@ -1,0 +1,138 @@
+# Aavi bot pass: ops install notes
+
+These files run on the server, outside the Crew App. The Head_Chef installs them. The App and the agent never hold a long-lived credential.
+
+A systemd timer runs `mint-token.mjs` as root every 30 minutes. It asks GitHub for a short-lived installation pass limited to the `aavi` repository, with `contents` write and `pull_requests` write. The pass is written to a file that the `ubuntu` user can read. Git and `open-pr.mjs` read that file. A leaked pass expires on its own, in about an hour.
+
+## Files and modes
+
+| Path | Owner | Mode | Holds |
+| --- | --- | --- | --- |
+| `/etc/aavi-bot/app.pem` | root:root | 0600 | The GitHub App private key |
+| `/etc/aavi-bot/app.json` | root:root | 0600 | `{ "appId": "...", "installationId": "..." }`, both numbers |
+| `/run/aavi-bot/token` | root:ubuntu | 0640 | The current pass |
+| `/run/aavi-bot/token.expires` | root:ubuntu | 0640 | The pass's expiry time |
+| `/opt/aavi-bot/mint-token.mjs` | root:root | 0755 | The minting script |
+| `/opt/aavi-bot/git-credential-aavi-bot` | root:root | 0755 | The git credential helper |
+| `/home/ubuntu/aavi-watch-tools/open-pr.mjs` | ubuntu:ubuntu | 0755 | The pull request tool |
+| `/etc/systemd/system/aavi-bot-token.service` | root:root | 0644 | The minting unit |
+| `/etc/systemd/system/aavi-bot-token.timer` | root:root | 0644 | The 30 minute timer |
+
+The pass lives under `/run`, which is cleared at every boot. The timer first runs one minute after boot, so a fresh pass is written soon after the machine starts. The folder `/run/aavi-bot` is owned by root, group ubuntu, mode 0750. The agent runs as ubuntu. It can read the pass but cannot change anything in that folder.
+
+The script creates `/run/aavi-bot` when it is missing. Before every write it checks that the folder is a real directory (not a link), owned by uid 0, group ubuntu, and not writable by group or others. If a check fails it writes nothing and prints `mint-token: fail write-failed`. Each pass file goes to a temporary name in the same folder. The script removes any leftover temporary file first, then creates the new one so that it fails if anything already exists at that name, sets the mode and group, and renames it into place. A reader never sees a half-written pass.
+
+The systemd service may use `RuntimeDirectory=aavi-bot` only if it also keeps root:ubuntu 0750 semantics, for example with `RuntimeDirectoryMode=0750` and a group of ubuntu on the folder. By default systemd gives the folder to the service's own user and group, root:root, and ubuntu could not read it. Otherwise keep the creation in the script, as the shipped service does.
+
+## Install
+
+Run as root, from the root of this repository.
+
+```sh
+install -d -m 0750 -o root -g root /etc/aavi-bot
+install -m 0600 -o root -g root /path/to/app.pem /etc/aavi-bot/app.pem
+printf '{"appId":"APP_ID","installationId":"INSTALLATION_ID"}\n' > /etc/aavi-bot/app.json
+chmod 0600 /etc/aavi-bot/app.json
+
+install -d -m 0755 /opt/aavi-bot
+install -m 0755 ops/mint-token.mjs /opt/aavi-bot/mint-token.mjs
+install -m 0755 ops/git-credential-aavi-bot /opt/aavi-bot/git-credential-aavi-bot
+
+install -m 0644 ops/aavi-bot-token.service /etc/systemd/system/aavi-bot-token.service
+install -m 0644 ops/aavi-bot-token.timer /etc/systemd/system/aavi-bot-token.timer
+systemctl daemon-reload
+systemctl enable --now aavi-bot-token.timer
+systemctl start aavi-bot-token.service
+```
+
+Replace `APP_ID` and `INSTALLATION_ID` with the numbers from the GitHub App page. Both must be digits only.
+
+Check the first run. The script prints `mint-token: ok` or `mint-token: fail <kind>` and never prints the pass.
+
+```sh
+journalctl -u aavi-bot-token.service -n 5 --no-pager
+ls -ld /run/aavi-bot
+ls -l /run/aavi-bot/
+```
+
+The folder should show `drwxr-x---` and owner `root ubuntu`. The listing should show `token` and `token.expires` with mode `-rw-r-----` and owner `root ubuntu`.
+
+Run as the `ubuntu` user.
+
+```sh
+install -d -m 0755 ~/aavi-watch-tools
+install -m 0755 ops/open-pr.mjs ~/aavi-watch-tools/open-pr.mjs
+```
+
+## Git credential helper
+
+`git-credential-aavi-bot` answers a git `get` request for `https://github.com` with the user name `x-access-token` and the pass from the token file. It answers nothing for any other host, and it ignores `store` and `erase`. Install it for the `ubuntu` user only, scoped to GitHub:
+
+```sh
+git config --global credential.https://github.com.helper /opt/aavi-bot/git-credential-aavi-bot
+```
+
+By default the helper reads `/run/aavi-bot/token`. Set `AAVI_BOT_TOKEN_FILE` to read a different file, for example when testing with a temporary file:
+
+```sh
+AAVI_BOT_TOKEN_FILE=/tmp/test-token /opt/aavi-bot/git-credential-aavi-bot get
+```
+
+Production sets no override.
+
+## Open a pull request
+
+`open-pr.mjs` runs as `ubuntu`. It opens one pull request on `ramakrishnanhulk20/aavi` with base `main`.
+
+```sh
+node ~/aavi-watch-tools/open-pr.mjs <branch> <title> <body-file>
+```
+
+- `<branch>` is `crew/onboard-<key>` or `crew/fix-<key>`.
+- `<title>` is the pull request title.
+- `<body-file>` is the path of a text file holding the pull request body. It may hold at most 60,000 characters.
+
+On success it prints the pull request URL and nothing else. On failure it prints one short failure kind. It refuses a base other than `main`, a branch that does not match, a branch that already has an open pull request, and a body over the limit. It never prints the pass.
+
+### Branch key rule
+
+`<key>` starts with a lowercase letter, then holds only lowercase letters and digits, and is at most 32 characters long. It has no hyphen. The whole string must match, so a key with a trailing newline is refused. As a pattern: `^[a-z][a-z0-9]{0,31}$`.
+
+## Rotate the pass
+
+The pass rotates itself every 30 minutes. To force a new one now:
+
+```sh
+systemctl start aavi-bot-token.service
+```
+
+To rotate the App private key:
+
+1. In the GitHub App settings, generate a new private key.
+2. Install it over the old one: `install -m 0600 -o root -g root /path/to/new.pem /etc/aavi-bot/app.pem`.
+3. Run `systemctl start aavi-bot-token.service` and check the journal for `mint-token: ok`.
+4. Delete the old key in the GitHub App settings and remove any copy of the downloaded files.
+
+## Stop the pass
+
+To stop new passes from being minted:
+
+```sh
+systemctl disable --now aavi-bot-token.timer
+```
+
+To also remove the pass on disk:
+
+```sh
+rm -f /run/aavi-bot/token /run/aavi-bot/token.expires
+```
+
+A pass already issued stays valid at GitHub until it expires, at most one hour after it was minted. To end it sooner, suspend or uninstall the GitHub App installation in GitHub's settings. To resume, run `systemctl enable --now aavi-bot-token.timer`.
+
+## Check the agent's tool grant at install
+
+The Onboarder_Agent in `agents/onboarder.json` asks for `"tools": ["@builtin"]`. Crew checks that grant on the server when the App is installed. After installing the App, confirm that Crew accepted it:
+
+1. Run the Crew install for the App and read its output. It must report no error or warning about the agent's tools.
+2. List the registered agents and confirm that `aavi-watch--onboarder` appears.
+3. If Crew rejects the `@builtin` grant, do not start an onboarding run. Report the exact Crew message and stop.

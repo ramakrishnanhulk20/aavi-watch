@@ -1,0 +1,9 @@
+[Unit]
+Description=Mint the Aavi bot GitHub pass
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/node /opt/aavi-bot/mint-token.mjs
