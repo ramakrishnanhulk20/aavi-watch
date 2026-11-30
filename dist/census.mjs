@@ -2414,6 +2414,85 @@ var pittsburgh_default = {
   homeSide: { official: { field: "private_status", classMap: { LEAD: "lead", "NOT LEAD": "non-lead", UNKNOWN: "unknown" } } }
 };
 
+// node_modules/@aavi/sources/dist/sources/norfolk.json
+var norfolk_default = {
+  key: "norfolk",
+  order: 10,
+  testBuilding: {
+    number: "810",
+    typedStreet: "Union St",
+    word: "UNION",
+    tail: "Norfolk, VA 23510"
+  },
+  name: "City of Norfolk Department of Utilities",
+  publisherPage: "https://data.norfolk.gov/dataset/LCRI-Water-Service-Line-Inventory/62wx-9fci",
+  dialect: "socrata",
+  endpoint: "https://data.norfolk.gov/resource/62wx-9fci.json",
+  locality: {
+    city: "Norfolk",
+    state: "VA"
+  },
+  addressField: "address",
+  addressPattern: "prefix",
+  cityField: "location",
+  timeoutMs: 3e4,
+  groupTimeoutMs: 12e4,
+  asOf: {
+    kind: "layer-edit"
+  },
+  wholeLine: {
+    field: "bothsidesstatus",
+    classMap: {
+      Lead: "lead",
+      "Galvanized Requiring Replacement": "galvanized-requiring-replacement",
+      Unknown: "unknown",
+      "Non-Lead": "non-lead"
+    }
+  },
+  utilitySide: {
+    official: {
+      field: "utilstatus",
+      classMap: {
+        Lead: "lead",
+        Unknown: "unknown",
+        "Non-Lead": "non-lead"
+      }
+    },
+    raiseOnly: [
+      {
+        field: "utilmaterial",
+        classMap: {
+          Lead: "lead",
+          Unknown: "unknown",
+          "Non-Lead": "non-lead"
+        }
+      }
+    ]
+  },
+  homeSide: {
+    official: {
+      field: "custstatus",
+      classMap: {
+        Lead: "lead",
+        "Galvanized Requiring Replacement": "galvanized-requiring-replacement",
+        Unknown: "unknown",
+        "Non-Lead": "non-lead"
+      }
+    },
+    raiseOnly: [
+      {
+        field: "custmaterial",
+        classMap: {
+          Lead: "lead",
+          "Galvanized Requiring Replacement": "galvanized-requiring-replacement",
+          Unknown: "unknown",
+          "Non-Lead": "non-lead"
+        }
+      }
+    ]
+  }
+};
+
 // node_modules/@aavi/sources/dist/src/registry.generated.js
 var REGISTERED = [
   ["detroit", detroit_default],
@@ -2424,7 +2503,8 @@ var REGISTERED = [
   ["dc", dc_default],
   ["akron", akron_default],
   ["nys", nys_default],
-  ["pittsburgh", pittsburgh_default]
+  ["pittsburgh", pittsburgh_default],
+  ["norfolk", norfolk_default]
 ];
 
 // node_modules/@aavi/sources/dist/src/specs.js

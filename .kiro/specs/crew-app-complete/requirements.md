@@ -29,7 +29,7 @@ The package is re-vendored once, early. The re-vendor takes `@aavi/sources` 0.9.
 - **Field_Flags**: The file `data/flags.json`, a map from source key to a flag record `{ since, oldHash, newHash, added, removed, changedTypes }`, written when a source's fingerprint differs from its last successful fingerprint.
 - **Dashboard_Page**: The page labelled "Aavi Watch" that Crew shows inside its own dashboard, built from `ui/dist/index.mjs` and served by Crew's own login.
 - **Dashboard_Routes**: The HTTP routes under `/api/apps/aavi-watch/` registered by `backend/routes.py` through Crew's in-gateway Python hook mechanism.
-- **Onboarder_Agent**: The Crew agent defined by `agents/onboarder.json`, started by its declared name `aavi-onboarder` (`aavi-watch--onboarder.json` is only the file name Crew uses for its copy), which runs the onboarding or fix procedure in `skills/onboard-city/SKILL.md`.
+- **Onboarder_Agent**: The Crew agent defined by `agents/onboarder.json`, started by its declared name `aavi-onboarder` (Crew writes its copy to `~/.kiro/agents/aavi-watch--aavi-onboarder.json`, named after the declared name), which runs the onboarding or fix procedure in `skills/onboard-city/SKILL.md`.
 - **Onboard_Request**: A request given to the Onboarder_Agent, either `ONBOARD <key> <layer URL>` to add a new city or `FIX <key>` to update one whose fields changed.
 - **Onboard_Clone**: The git clone at `/home/ubuntu/aavi-onboard` of `github.com/ramakrishnanhulk20/aavi`, the only folder the Onboarder_Agent writes to.
 - **Onboard_Branch**: The branch `crew/onboard-<key>` or `crew/fix-<key>` created from `origin/main` for one Onboard_Request.

@@ -1,4 +1,4 @@
-// Example tests for run() over the vendored nine-source registry: end to end census, error lines,
+// Example tests for run() over the vendored registry: end to end census, error lines,
 // exit code rules, Sources_List write failure and field list failures.
 // Does not cover random inputs (property tests) or live network.
 import { join } from 'node:path';
@@ -73,15 +73,26 @@ const readLines = (h: Harness, name: string): Promise<{ source?: string; failure
   (h as unknown as { read: (n: string) => Promise<{ source?: string; failure?: string }[]> }).read(name);
 
 describe('census examples', () => {
-  it('the vendored registry has nine sources (or says otherwise)', () => {
-    // The task names nine. The vendored package decides; this pins what it holds.
-    expect(KEYS).toHaveLength(9);
+  it('the vendored registry starts with the nine original cities in order', () => {
+    // Cities added later (norfolk) come after these nine, so only the first nine are pinned.
+    expect(KEYS.length).toBeGreaterThanOrEqual(9);
+    expect(KEYS.slice(0, 9)).toEqual([
+      'detroit',
+      'denver',
+      'philadelphia',
+      'dallas',
+      'stlouis',
+      'dc',
+      'akron',
+      'nys',
+      'pittsburgh',
+    ]);
     expect(KEYS[0]).toBe('detroit');
   });
 
   it('runs every key end to end through the Fake_Transport and exits 0', async () => {
     const transport = makeFakeTransport([5, 6, 7, 8]);
-    // The Fake_Transport answers Detroit's query shape only (the other eight specs use other fields
+    // The Fake_Transport answers Detroit's query shape only (the other specs use other fields
     // and dialects), so the real census runs for detroit and the rest get a scripted result.
     const realKeys: string[] = [];
     const h = harness({

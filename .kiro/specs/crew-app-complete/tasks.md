@@ -111,7 +111,7 @@ Done means, for the whole plan: `npm test` passes, `npm run test:py` passes, and
 
   - [x] 3.10 Write `tests/census.examples.test.ts`
     - Files: `tests/census.examples.test.ts`
-    - Example tests: a nine-source registry (matching the current registry's own keys and order, taken from the vendored package, not typed by hand) runs end to end against the Fake_Transport pattern from `tests/helpers/doubles.ts` and a fake `queryFieldList` passed through `deps`; each recognized `CensusError` kind, including `too-many-groups`, prints its exact line; the exit code is 0 only when the Sources_List was written and every key produced a Census_Line; a failed Sources_List write prints its fixed line, still runs the census, and exits non-zero; a fake `queryFieldList` that returns a failed outcome or throws gives a `field-list-failed` Failure_Line for that key, still gives that key's Census_Line, and continues to the next key.
+    - Example tests: the vendored registry (ten sources: the nine original cities detroit, denver, philadelphia, dallas, stlouis, dc, akron, nys, pittsburgh first, then norfolk; matching the current registry's own keys and order, taken from the vendored package, not typed by hand) runs end to end against the Fake_Transport pattern from `tests/helpers/doubles.ts` and a fake `queryFieldList` passed through `deps`; each recognized `CensusError` kind, including `too-many-groups`, prints its exact line; the exit code is 0 only when the Sources_List was written and every key produced a Census_Line; a failed Sources_List write prints its fixed line, still runs the census, and exits non-zero; a fake `queryFieldList` that returns a failed outcome or throws gives a `field-list-failed` Failure_Line for that key, still gives that key's Census_Line, and continues to the next key.
     - Run `npx vitest run tests/census.examples.test.ts`. Done when it passes.
     - _Requirements: 2.2, 2.4, 2.5, 2.6, 2.7, 3.3, 12.14_
 
@@ -230,7 +230,7 @@ Done means, for the whole plan: `npm test` passes, `npm run test:py` passes, and
   - Files: none
   - [x] 8.1 Write `agents/onboarder.json`
     - Files: `agents/onboarder.json`
-    - Exactly the five fields `name`, `description`, `model` (`auto`), `prompt`, and `tools` (`["@builtin"]`), as the design shows, with `name` set to `aavi-onboarder` (Crew starts the agent by this declared name; `aavi-watch--onboarder.json` is only the file name Crew uses). The prompt carries the limits of Requirement 7.10.
+    - Exactly the five fields `name`, `description`, `model` (`auto`), `prompt`, and `tools` (`["@builtin"]`), as the design shows, with `name` set to `aavi-onboarder` (Crew starts the agent by this declared name; Crew writes its copy to `~/.kiro/agents/aavi-watch--aavi-onboarder.json`, named after the declared name). The prompt carries the limits of Requirement 7.10.
     - Done when the file parses as JSON and holds those five fields.
     - _Requirements: 7.1, 7.10_
 

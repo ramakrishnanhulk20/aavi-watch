@@ -54,6 +54,11 @@ describe("ops/README.md", () => {
     expect(readme).toContain("mint-token: ok");
   });
 
+  it("names the agent file after the declared agent name", () => {
+    expect(readme).toContain("~/.kiro/agents/aavi-watch--aavi-onboarder.json");
+    expect(readme).not.toContain("aavi-watch--onboarder.json");
+  });
+
   it("names the stop steps", () => {
     expect(readme).toContain("## Stop the pass");
     expect(readme).toContain("systemctl disable --now aavi-bot-token.timer");
