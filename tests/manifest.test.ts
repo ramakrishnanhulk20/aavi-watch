@@ -20,7 +20,7 @@ describe("app.json manifest", () => {
 
   it("has the specified scalar values", () => {
     expect(m.name).toBe("aavi-watch");
-    expect(m.version).toBe("0.2.0");
+    expect(m.version).toBe("0.3.0");
     expect(m.displayName).toBe("Aavi Watch");
     expect(m.description).toBe(
       "Keeps a dated daily count of every covered city's lead water line records, so a falling unknown count shows up.",
@@ -58,7 +58,13 @@ describe("app.json manifest", () => {
       entry: "dist/index.mjs",
       pages: [{ route: "/apps/aavi-watch", label: "Aavi Watch" }],
     });
-    expect(m.backend).toStrictEqual({ hooks: { routes: "backend.routes:register_routes" } });
+    expect(m.backend).toStrictEqual({
+      hooks: {
+        routes: "backend.routes:register_routes",
+        on_startup: "backend.autofix:on_startup",
+        on_shutdown: "backend.autofix:on_shutdown",
+      },
+    });
   });
 });
 

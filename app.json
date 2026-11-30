@@ -1,6 +1,6 @@
 {
   "name": "aavi-watch",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Aavi Watch",
   "description": "Keeps a dated daily count of every covered city's lead water line records, so a falling unknown count shows up.",
   "license": "MIT",
@@ -20,7 +20,11 @@
     "pages": [{ "route": "/apps/aavi-watch", "label": "Aavi Watch" }]
   },
   "backend": {
-    "hooks": { "routes": "backend.routes:register_routes" }
+    "hooks": {
+      "routes": "backend.routes:register_routes",
+      "on_startup": "backend.autofix:on_startup",
+      "on_shutdown": "backend.autofix:on_shutdown"
+    }
   },
   "crons": [
     {

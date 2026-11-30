@@ -17,6 +17,7 @@ If the key does not fit, stop before any other step. Write a failed run record (
 
 Follow these in order.
 
+1a. For `FIX`, before making any branch: run `git fetch`, then read `packages/sources/sources/<key>.json` from `origin/main` with `git show`, without checking anything out. Read the layer's live field list with read-only requests. If every field the spec uses is still present with the same type, and nothing in the spec needs to change, stop. Make no branch, no commit, and no pull request. Write the run record (step 8) with `branch` as an empty string, no `pullRequestUrl`, and `failureKind` `no-change`. Then stop.
 1. In `/home/ubuntu/aavi-onboard`, run `git fetch`. Create and check out `crew/onboard-<key>` or `crew/fix-<key>` from `origin/main`. Never check out `main` and never push `main`.
 2. For `ONBOARD`, read the layer's own field list, its coded value domains or column descriptions, and its class values with counts. Use read-only requests only. Find the utility's own page that links to the layer.
 3. Write or change only `packages/sources/sources/<key>.json`. Build the class maps only from values the city publishes and from the city's own documentation. Leave an unclear value out of the class map, so it reads unknown. Set `order` to one more than the highest existing order. Set `testBuilding` to a public or government building that you confirm from the city's own sources, starting with city hall. It must never be a home.
@@ -35,7 +36,7 @@ Follow these in order.
    - `startedAt`: the start time, as an ISO 8601 UTC string.
    - `endedAt`: the end time, in the same format.
    - `pullRequestUrl`: the pull request URL. Include it only when a pull request was opened.
-   - `failureKind`: a short fixed word such as `bad-key`, `gate-failed`, `tests-failed`, `push-failed`, or `pr-failed`. Include it only when the run failed.
+   - `failureKind`: a short fixed word such as `bad-key`, `gate-failed`, `tests-failed`, `push-failed`, `pr-failed`, or `no-change`. Include it only when the run failed.
 
    Keep every field at the top level. Do not nest them in an outcome object. Put no address, no row value, no message, no stack and no URL other than the pull request URL in the record. Then stop.
 

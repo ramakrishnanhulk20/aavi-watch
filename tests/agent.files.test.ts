@@ -63,4 +63,14 @@ describe("skills/onboard-city/SKILL.md", () => {
     const count = skill.split(statement).length - 1;
     expect(count).toBe(2);
   });
+
+  it("puts the FIX no-change early exit (step 1a) before the branch step", () => {
+    expect(skill).toContain("no-change");
+    const early = skill.indexOf("\n1a. For `FIX`, before making any branch");
+    expect(early).toBeGreaterThan(-1);
+    expect(skill.slice(early)).toMatch(/Make no branch, no commit, and no pull request/);
+    const branch = skill.indexOf("\n1. In `/home/ubuntu/aavi-onboard`");
+    expect(branch).toBeGreaterThan(-1);
+    expect(early).toBeLessThan(branch);
+  });
 });
