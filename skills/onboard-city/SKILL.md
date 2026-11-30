@@ -11,7 +11,7 @@ You receive one request: `ONBOARD <key> <layer URL>` or `FIX <key>`.
 
 The key must match `^[a-z][a-z0-9]{0,31}$` against the whole string. That means a lowercase letter first, then lowercase letters and digits, at most 32 characters, and no hyphen. A newline or any other character anywhere in the key makes it invalid.
 
-If the key does not fit, stop before any other step. Write a failed run record (step 8) with the failure kind `bad-key`, and do not touch the clone.
+If the key does not fit, stop before any other step. Write a failed run record (step 8) with the failure kind `bad-key`, and do not touch the clone. Name that record `<timestamp>-invalid.json`. The request's key text is never put in any file name or path when the key fails the rule.
 
 ## Steps
 
@@ -29,7 +29,7 @@ Follow these in order.
    - the gate's report lines that begin `gate:`, `rows`, or `warning:`,
    - the test counts,
    - anything you could not confirm.
-8. Write one run record, however the run ended: a pull request opened, 3 failed fix rounds, a bad key, or any other failure. Save it as `data/agent-runs/<timestamp>-<key>.json` in the Aavi Watch app's data folder. It is one flat JSON object with exactly these fields:
+8. Write one run record, however the run ended: a pull request opened, 3 failed fix rounds, a bad key, or any other failure. Save it as `data/agent-runs/<timestamp>-<key>.json` in the Aavi Watch app's data folder. When the key failed the key rule, save it as `data/agent-runs/<timestamp>-invalid.json` instead. The request's key text is never put in any file name or path when the key fails the rule. It is one flat JSON object with exactly these fields:
    - `request`: the request text you received.
    - `branch`: your branch name, or an empty string if you never made one.
    - `startedAt`: the start time, as an ISO 8601 UTC string.

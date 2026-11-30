@@ -20,6 +20,8 @@ KEY_RE = re.compile(r"[a-z][a-z0-9]{0,31}")
 SHORT_KEY = "a"
 LONG_KEY = "abcdefghijklmnopqrstuvwxyz012345"
 DRAWS = 120
+STORED_NAME = "aavi-watch/daily-census"
+STORED_OWNER = "app:aavi-watch"
 
 
 def crew_accepts(item):
@@ -66,7 +68,7 @@ class RouteCase(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, True)
         shutil.copyfile(FIXTURE, os.path.join(self.dir, "sources.json"))
-        self.cron = FakeCron([{"id": "job-1", "name": routes.JOB_NAME}])
+        self.cron = FakeCron([{"id": "job-1", "name": STORED_NAME, "created_by": STORED_OWNER}])
         self.ctx = SimpleNamespace(data_dir=self.dir, cron=self.cron)
 
     def call(self, handler, body=b""):
@@ -142,7 +144,8 @@ class ResponseShapeTests(RouteCase):
         self.cron.jobs = [
             {
                 "id": "j",
-                "name": routes.JOB_NAME,
+                "name": STORED_NAME,
+                "created_by": STORED_OWNER,
                 "last_status": "failed",
                 "last_error": "boom",
                 "auto_paused": True,
@@ -165,7 +168,8 @@ class ResponseShapeTests(RouteCase):
         self.cron.jobs = [
             SimpleNamespace(
                 id="j",
-                name=routes.JOB_NAME,
+                name=STORED_NAME,
+                created_by=STORED_OWNER,
                 last_status="ok",
                 last_error=None,
                 auto_paused=False,
@@ -185,6 +189,21 @@ class ResponseShapeTests(RouteCase):
         self.assertEqual(reply.status, 404)
         self.assertEqual(self.cron.calls, [])
 
+    def test_job_named_without_app_prefix_is_not_matched(self):
+        self.cron.jobs = [{"id": "bare", "name": "daily-census", "created_by": STORED_OWNER}]
+        self.assertEqual(self.call(routes.get_job).status, 404)
+        self.assertEqual(self.call(routes.post_resume).status, 404)
+        self.assertEqual(self.cron.calls, [])
+
+    def test_job_with_stored_name_is_found_among_others(self):
+        self.cron.jobs = [
+            {"id": "bare", "name": "daily-census", "created_by": STORED_OWNER},
+            {"id": "6731df5d", "name": STORED_NAME, "created_by": STORED_OWNER},
+        ]
+        self.assertEqual(self.call(routes.get_job).status, 200)
+        self.assertEqual(self.call(routes.post_resume).status, 200)
+        self.assertEqual(self.cron.calls, [("6731df5d", True)])
+
     def test_resume_calls_set_enabled_once_with_job_id(self):
         reply = self.call(routes.post_resume)
         self.assertEqual(reply.status, 200)
@@ -197,7 +216,7 @@ class ResponseShapeTests(RouteCase):
         self.assertEqual(self.cron.calls, [("job-1", True)])
 
     def test_resume_works_with_object_job(self):
-        self.cron.jobs = [SimpleNamespace(id="obj-7", name=routes.JOB_NAME)]
+        self.cron.jobs = [SimpleNamespace(id="obj-7", name=STORED_NAME, created_by=STORED_OWNER)]
         reply = self.call(routes.post_resume)
         self.assertEqual(reply.body, {"resumed": True})
         self.assertEqual(self.cron.calls, [("obj-7", True)])

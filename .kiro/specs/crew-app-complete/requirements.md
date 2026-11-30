@@ -29,11 +29,11 @@ The package is re-vendored once, early. The re-vendor takes `@aavi/sources` 0.9.
 - **Field_Flags**: The file `data/flags.json`, a map from source key to a flag record `{ since, oldHash, newHash, added, removed, changedTypes }`, written when a source's fingerprint differs from its last successful fingerprint.
 - **Dashboard_Page**: The page labelled "Aavi Watch" that Crew shows inside its own dashboard, built from `ui/dist/index.mjs` and served by Crew's own login.
 - **Dashboard_Routes**: The HTTP routes under `/api/apps/aavi-watch/` registered by `backend/routes.py` through Crew's in-gateway Python hook mechanism.
-- **Onboarder_Agent**: The Crew agent defined by `agents/onboarder.json`, registered by Crew as `aavi-watch--onboarder`, which runs the onboarding or fix procedure in `skills/onboard-city/SKILL.md`.
+- **Onboarder_Agent**: The Crew agent defined by `agents/onboarder.json`, started by its declared name `aavi-onboarder` (`aavi-watch--onboarder.json` is only the file name Crew uses for its copy), which runs the onboarding or fix procedure in `skills/onboard-city/SKILL.md`.
 - **Onboard_Request**: A request given to the Onboarder_Agent, either `ONBOARD <key> <layer URL>` to add a new city or `FIX <key>` to update one whose fields changed.
 - **Onboard_Clone**: The git clone at `/home/ubuntu/aavi-onboard` of `github.com/ramakrishnanhulk20/aavi`, the only folder the Onboarder_Agent writes to.
 - **Onboard_Branch**: The branch `crew/onboard-<key>` or `crew/fix-<key>` created from `origin/main` for one Onboard_Request.
-- **Agent_Run_Record**: The file `data/agent-runs/<timestamp>-<key>.json`, holding the request, the branch, the pull request URL or a failure kind, and the start and end time of one Onboarder_Agent run.
+- **Agent_Run_Record**: The file `data/agent-runs/<timestamp>-<key>.json` (or `<timestamp>-invalid.json` when the key fails the Key_Pattern, so a request's key text never reaches a file name), holding the request, the branch, the pull request URL or a failure kind, and the start and end time of one Onboarder_Agent run.
 - **Onboard_Script**: `scripts/onboard.sh`, installed to `~/aavi-watch-tools/`, the one owner command that starts an Onboard_Request.
 - **Bot_Pass**: The short-lived GitHub App installation access token minted by `ops/mint-token.mjs` and read by `ops/git-credential-aavi-bot` and `ops/open-pr.mjs`.
 - **Token_File**: `/run/aavi-bot/token`, holding the current Bot_Pass, and `token.expires` beside it, holding its expiry. The folder `/run/aavi-bot` is owned by root, group ubuntu, mode 0750, so the agent can read the pass but cannot change the folder.
@@ -121,8 +121,8 @@ The package is re-vendored once, early. The re-vendor takes `@aavi/sources` 0.9.
 2. WHEN `GET summary` is called, THE Dashboard_Routes SHALL return, for every source in the Sources_List, the source's name and publisher page, the last Census_Line's date, total, and counts by class, the unknown share, and the last 30 days of totals by class, and SHALL return no other source's row-level data.
 3. WHEN `GET flags` is called, THE Dashboard_Routes SHALL return the contents of `data/flags.json`.
 4. WHEN `GET runs` is called, THE Dashboard_Routes SHALL return the Agent_Run_Records in `data/agent-runs/`.
-5. WHEN `GET job` is called, THE Dashboard_Routes SHALL return the `daily-census` job's `last_status`, `last_error`, `auto_paused`, and `consecutive_failures`, read from Crew's own job listing for this App.
-6. WHEN `POST resume` is called with an empty body or `{}`, THE Dashboard_Routes SHALL resume the `daily-census` job through Crew's own job-enable call.
+5. WHEN `GET job` is called, THE Dashboard_Routes SHALL return the `aavi-watch/daily-census` job's `last_status`, `last_error`, `auto_paused`, and `consecutive_failures`, read from Crew's own job listing for this App.
+6. WHEN `POST resume` is called with an empty body or `{}`, THE Dashboard_Routes SHALL resume the `aavi-watch/daily-census` job through Crew's own job-enable call.
 7. WHEN `POST clear-flag` is called with a body holding a `key` field, THE Dashboard_Routes SHALL first check the key against the Key_Pattern, then check that the key appears in the Sources_List, and SHALL clear that key's entry in `data/flags.json` only when both checks pass.
 8. IF a `POST` request's body is not exactly the expected JSON shape for its route, or a `clear-flag` key fails the Key_Pattern or is absent from the Sources_List, THEN THE Dashboard_Routes SHALL reject the request and make no change to any file.
 9. THE Dashboard_Routes SHALL read only files inside this App's own data folder, and SHALL make no request to any address outside Crew's own cron-listing and job-enable calls.

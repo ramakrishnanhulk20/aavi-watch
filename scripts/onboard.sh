@@ -108,7 +108,7 @@ else
   request="FIX $key"
 fi
 out=$(kirocrew cron add "aavi-watch-onboard-$key-$stamp" "$request" \
-  --agent aavi-watch--onboarder --project-path /home/ubuntu/aavi-onboard \
+  --agent aavi-onboarder --project-path /home/ubuntu/aavi-onboard \
   --approval-mode auto --timeout-secs 3600 --no-persistent-session --every 86400) || refuse cron-add-failed
 
 # The job id is the word right after "Added job: " on the line that starts so.

@@ -134,5 +134,5 @@ A pass already issued stays valid at GitHub until it expires, at most one hour a
 The Onboarder_Agent in `agents/onboarder.json` asks for `"tools": ["@builtin"]`. Crew checks that grant on the server when the App is installed. After installing the App, confirm that Crew accepted it:
 
 1. Run the Crew install for the App and read its output. It must report no error or warning about the agent's tools.
-2. List the registered agents and confirm that `aavi-watch--onboarder` appears.
+2. Crew registers the file as `~/.kiro/agents/aavi-watch--onboarder.json` and starts the agent by its declared name `aavi-onboarder`. Confirm that this file exists and declares that name.
 3. If Crew rejects the `@builtin` grant, do not start an onboarding run. Report the exact Crew message and stop.

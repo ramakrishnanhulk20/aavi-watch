@@ -18,7 +18,9 @@ class Route:
 # Matched with fullmatch only. A "$" anchor would accept a key that ends in a newline.
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9]{0,31}")
 
-JOB_NAME = "daily-census"
+# Crew stores an app's job as "<app>/<cron name>", so the manifest's cron name "daily-census"
+# is listed here with the prefix.
+JOB_NAME = "aavi-watch/daily-census"
 
 # Fixed names under ctx.data_dir. No request value is ever part of a path.
 SOURCES_FILE = "sources.json"

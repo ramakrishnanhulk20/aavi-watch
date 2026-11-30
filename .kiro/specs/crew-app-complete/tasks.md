@@ -152,7 +152,7 @@ Done means, for the whole plan: `npm test` passes, `npm run test:py` passes, and
     - `register_routes(ctx)` returns six `Route` objects (a frozen dataclass with `method`, `path` and `handler`, never dicts) with paths `/summary`, `/flags`, `/runs`, `/job`, `/resume` and `/clear-flag`. Each handler is `async def handler(request, ctx)` and returns `aiohttp.web.json_response(obj, status=...)`.
     - `get_summary`, `get_flags`, `get_runs`, `get_job` are read-only, through `ctx.data_dir` and `ctx.cron.list_jobs()` (synchronous). `get_summary` builds its answer from `sources.json`, and returns an empty source list when that file is missing or unparseable.
     - A job field helper reads `id`, `name`, `last_status`, `last_error`, `auto_paused`, and `consecutive_failures` by attribute and falls back to dict access.
-    - `post_resume` checks the body is empty or `{}`, finds the job named `daily-census`, and calls `await ctx.cron.set_enabled_async(job_id, True)`.
+    - `post_resume` checks the body is empty or `{}`, finds the job named `aavi-watch/daily-census` (the name Crew stores), and calls `await ctx.cron.set_enabled_async(job_id, True)`.
     - `post_clear_flag` checks the body is exactly `{"key": <string>}`, checks the key with `re.fullmatch` against `[a-z][a-z0-9]{0,31}` (never `re.match` with a `$`, which lets a trailing newline through), reads `sources.json` from `ctx.data_dir`, and clears the flag only when the key is listed there. No key list exists anywhere in this file.
     - Every handler reads only files under `ctx.data_dir` using the fixed file names from the design; no handler builds a file path from request input.
     - Done when `python3 -m py_compile backend/routes.py` (or `python`) succeeds. The route tests in task 5.4 prove behavior.
@@ -230,7 +230,7 @@ Done means, for the whole plan: `npm test` passes, `npm run test:py` passes, and
   - Files: none
   - [x] 8.1 Write `agents/onboarder.json`
     - Files: `agents/onboarder.json`
-    - Exactly the five fields `name`, `description`, `model` (`auto`), `prompt`, and `tools` (`["@builtin"]`), as the design shows. The prompt carries the limits of Requirement 7.10.
+    - Exactly the five fields `name`, `description`, `model` (`auto`), `prompt`, and `tools` (`["@builtin"]`), as the design shows, with `name` set to `aavi-onboarder` (Crew starts the agent by this declared name; `aavi-watch--onboarder.json` is only the file name Crew uses). The prompt carries the limits of Requirement 7.10.
     - Done when the file parses as JSON and holds those five fields.
     - _Requirements: 7.1, 7.10_
 

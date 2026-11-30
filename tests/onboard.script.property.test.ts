@@ -208,7 +208,7 @@ describe("onboard.sh (Property 6)", () => {
             expect(add.slice(3)).toEqual([
               request,
               "--agent",
-              "aavi-watch--onboarder",
+              "aavi-onboarder",
               "--project-path",
               CLONE_PATH,
               "--approval-mode",

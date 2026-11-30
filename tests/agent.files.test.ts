@@ -26,6 +26,17 @@ describe("agents/onboarder.json", () => {
     expect(agent.tools).toEqual(["@builtin"]);
   });
 
+  it("declares the name aavi-onboarder", () => {
+    expect(agent.name).toBe("aavi-onboarder");
+  });
+
+  it("has the same name that scripts/onboard.sh passes to --agent", () => {
+    const script = readFileSync(join(root, "scripts", "onboard.sh"), "utf8");
+    const found = [...script.matchAll(/--agent[ \t]+(\S+)/g)].map((m) => m[1]);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toBe(agent.name);
+  });
+
   it("states the limits of Requirement 7.10 in the prompt", () => {
     const prompt = String(agent.prompt);
     expect(prompt).toMatch(/Edit nothing outside that one spec file and its fixtures/);
@@ -43,5 +54,13 @@ describe("skills/onboard-city/SKILL.md", () => {
     const front = skill.slice(4, end).split("\n");
     expect(front.some((l) => /^description:\s*\S/.test(l))).toBe(true);
     expect(front).toContain("always: false");
+  });
+
+  it("names an invalid-key run record -invalid.json and keeps the key text out of paths", () => {
+    expect(skill).toContain("-invalid.json");
+    const statement =
+      "The request's key text is never put in any file name or path when the key fails the rule.";
+    const count = skill.split(statement).length - 1;
+    expect(count).toBe(2);
   });
 });
