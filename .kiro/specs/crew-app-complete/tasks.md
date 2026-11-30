@@ -149,7 +149,7 @@ Done means, for the whole plan: `npm test` passes, `npm run test:py` passes, and
   - Files: none
   - [x] 5.1 Write `backend/routes.py` and `backend/__init__.py`
     - Files: `backend/__init__.py`, `backend/routes.py`
-    - `register_routes(ctx)` returns the six route objects. Each handler is `async def handler(request, ctx)` and returns `aiohttp.web.json_response(obj, status=...)`.
+    - `register_routes(ctx)` returns six `Route` objects (a frozen dataclass with `method`, `path` and `handler`, never dicts) with paths `/summary`, `/flags`, `/runs`, `/job`, `/resume` and `/clear-flag`. Each handler is `async def handler(request, ctx)` and returns `aiohttp.web.json_response(obj, status=...)`.
     - `get_summary`, `get_flags`, `get_runs`, `get_job` are read-only, through `ctx.data_dir` and `ctx.cron.list_jobs()` (synchronous). `get_summary` builds its answer from `sources.json`, and returns an empty source list when that file is missing or unparseable.
     - A job field helper reads `id`, `name`, `last_status`, `last_error`, `auto_paused`, and `consecutive_failures` by attribute and falls back to dict access.
     - `post_resume` checks the body is empty or `{}`, finds the job named `daily-census`, and calls `await ctx.cron.set_enabled_async(job_id, True)`.

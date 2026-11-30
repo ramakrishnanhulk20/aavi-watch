@@ -1,8 +1,19 @@
 import json
 import os
 import re
+from dataclasses import dataclass
+from typing import Any
 
 from aiohttp import web
+
+
+@dataclass(frozen=True)
+class Route:
+    # Crew reads these three names with getattr and skips any item without them, a dict included.
+    method: str
+    path: str
+    handler: Any
+
 
 # Matched with fullmatch only. A "$" anchor would accept a key that ends in a newline.
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9]{0,31}")
@@ -313,10 +324,10 @@ async def post_clear_flag(request, ctx):
 
 def register_routes(ctx):
     return [
-        {"method": "GET", "path": "summary", "handler": get_summary},
-        {"method": "GET", "path": "flags", "handler": get_flags},
-        {"method": "GET", "path": "runs", "handler": get_runs},
-        {"method": "GET", "path": "job", "handler": get_job},
-        {"method": "POST", "path": "resume", "handler": post_resume},
-        {"method": "POST", "path": "clear-flag", "handler": post_clear_flag},
+        Route("GET", "/summary", get_summary),
+        Route("GET", "/flags", get_flags),
+        Route("GET", "/runs", get_runs),
+        Route("GET", "/job", get_job),
+        Route("POST", "/resume", post_resume),
+        Route("POST", "/clear-flag", post_clear_flag),
     ]

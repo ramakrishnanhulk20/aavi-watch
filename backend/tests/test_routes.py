@@ -22,6 +22,19 @@ LONG_KEY = "abcdefghijklmnopqrstuvwxyz012345"
 DRAWS = 120
 
 
+def crew_accepts(item):
+    method = getattr(item, "method", None)
+    path = getattr(item, "path", None)
+    handler = getattr(item, "handler", None)
+    return (
+        isinstance(method, str)
+        and method.upper() in ("GET", "POST", "PUT", "DELETE", "PATCH")
+        and isinstance(path, str)
+        and len(path) <= 512
+        and callable(handler)
+    )
+
+
 def run(coro):
     return asyncio.run(coro)
 
@@ -70,17 +83,25 @@ class RouteCase(unittest.TestCase):
 class ResponseShapeTests(RouteCase):
     def test_register_routes_lists_six_routes(self):
         listed = routes.register_routes(self.ctx)
+        self.assertEqual(len(listed), 6)
+        for item in listed:
+            self.assertTrue(crew_accepts(item), item)
+            self.assertTrue(item.path.startswith("/"), item.path)
         self.assertEqual(
-            {(r["method"], r["path"]) for r in listed},
+            {(r.method, r.path) for r in listed},
             {
-                ("GET", "summary"),
-                ("GET", "flags"),
-                ("GET", "runs"),
-                ("GET", "job"),
-                ("POST", "resume"),
-                ("POST", "clear-flag"),
+                ("GET", "/summary"),
+                ("GET", "/flags"),
+                ("GET", "/runs"),
+                ("GET", "/job"),
+                ("POST", "/resume"),
+                ("POST", "/clear-flag"),
             },
         )
+
+    def test_dict_route_fails_crews_rule(self):
+        item = {"method": "GET", "path": "/summary", "handler": routes.get_summary}
+        self.assertFalse(crew_accepts(item))
 
     def test_summary_lists_each_fixture_source(self):
         self.write(
