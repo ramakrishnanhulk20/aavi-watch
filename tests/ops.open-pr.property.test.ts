@@ -7,12 +7,31 @@ import { openPr } from "../ops/open-pr.mjs";
 const RUNS = { numRuns: 150 };
 const URL_OUT = "https://github.com/ramakrishnanhulk20/aavi/pull/7";
 
-function fake(opts: { body: string; open: boolean }) {
+type CompareFile = { filename: string; status?: string; previous_filename?: string };
+type Compare = { status: number; text: string };
+
+// The default compare answer changes exactly the head's own spec, which both kinds of head accept.
+function goodCompare(head: string): Compare {
+  const key = head.replace(/^crew\/(onboard|fix)-/, "");
+  const files: CompareFile[] = [{ filename: `packages/sources/sources/${key}.json`, status: "added" }];
+  return { status: 200, text: JSON.stringify({ files }) };
+}
+
+function fake(opts: { body: string; open: boolean; compare?: (head: string) => Compare }) {
   const out: string[] = [];
+  const urls: string[] = [];
   let posts = 0;
   const deps = {
     readFile: async (path: string) => (path === "body.md" ? opts.body : "ghp_faketoken\n"),
-    get: async () => ({ status: 200, text: JSON.stringify(opts.open ? [{ number: 3 }] : []) }),
+    get: async (url: string) => {
+      urls.push(url);
+      const marker = "/compare/main...";
+      if (url.includes(marker)) {
+        const head = decodeURIComponent(url.slice(url.indexOf(marker) + marker.length));
+        return (opts.compare ?? goodCompare)(head);
+      }
+      return { status: 200, text: JSON.stringify(opts.open ? [{ number: 3 }] : []) };
+    },
     post: async () => {
       posts++;
       return { status: 201, text: JSON.stringify({ html_url: URL_OUT }) };
@@ -21,7 +40,7 @@ function fake(opts: { body: string; open: boolean }) {
       out.push(line);
     },
   };
-  return { deps, out, posts: () => posts };
+  return { deps, out, urls, posts: () => posts };
 }
 
 const kind = fc.constantFrom("onboard", "fix");
@@ -112,5 +131,88 @@ describe("open-pr refusals (Property 9)", () => {
       const f = fake({ body: "x", open: false });
       expect(await openPr({ head: `crew/fix-${key}`, title: "t", bodyPath: "body.md" }, f.deps)).toBe(0);
     }
+  });
+});
+
+describe("open-pr scope check against the compare", () => {
+  const SPEC = "packages/sources/sources/lyon.json";
+  const FIX = "packages/sources/test/fixtures/lyon/a.json";
+  const reply = (files: CompareFile[]) => () => ({ status: 200, text: JSON.stringify({ files }) });
+
+  async function run(head: string, compare: (head: string) => Compare) {
+    const f = fake({ body: "x", open: false, compare });
+    const code = await openPr({ head, title: "t", bodyPath: "body.md" }, f.deps);
+    return { code, out: f.out, posts: f.posts(), urls: f.urls };
+  }
+
+  async function expectRefused(head: string, compare: (head: string) => Compare, kind: string) {
+    const r = await run(head, compare);
+    expect(r.code).toBe(1);
+    expect(r.posts).toBe(0);
+    expect(r.out).toEqual([`open-pr: fail ${kind}`]);
+  }
+
+  it("refuses a fix that only changes fixtures", async () => {
+    await expectRefused("crew/fix-lyon", reply([{ filename: FIX, status: "modified" }]), "no-spec-change");
+  });
+
+  it("accepts a fix with the spec and fixtures", async () => {
+    const r = await run(
+      "crew/fix-lyon",
+      reply([
+        { filename: SPEC, status: "modified" },
+        { filename: FIX, status: "added" },
+      ]),
+    );
+    expect(r.code).toBe(0);
+    expect(r.posts).toBe(1);
+  });
+
+  it("refuses an onboard whose spec is modified or absent", async () => {
+    await expectRefused("crew/onboard-lyon", reply([{ filename: SPEC, status: "modified" }]), "no-spec-change");
+    await expectRefused("crew/onboard-lyon", reply([{ filename: FIX, status: "added" }]), "no-spec-change");
+    await expectRefused("crew/onboard-lyon", reply([]), "no-spec-change");
+  });
+
+  it("accepts an onboard that adds the spec", async () => {
+    const r = await run("crew/onboard-lyon", reply([{ filename: SPEC, status: "added" }, { filename: FIX, status: "added" }]));
+    expect(r.code).toBe(0);
+    expect(r.posts).toBe(1);
+  });
+
+  it("refuses a file outside the city, a lookalike prefix and a rename from outside", async () => {
+    const spec = { filename: SPEC, status: "modified" };
+    await expectRefused("crew/fix-lyon", reply([spec, { filename: "README.md" }]), "out-of-scope");
+    await expectRefused("crew/fix-lyon", reply([spec, { filename: "packages/sources/test/fixtures/lyonx/a.json" }]), "out-of-scope");
+    await expectRefused("crew/fix-lyon", reply([spec, { filename: "packages/sources/sources/other.json" }]), "out-of-scope");
+    await expectRefused(
+      "crew/fix-lyon",
+      reply([spec, { filename: FIX, status: "renamed", previous_filename: "src/old.ts" }]),
+      "out-of-scope",
+    );
+  });
+
+  it("refuses when the compare fails, is not JSON, lacks files, or lists 300 files", async () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ filename: `${FIX}${i}`, status: "added" }));
+    await expectRefused("crew/fix-lyon", () => ({ status: 404, text: "{}" }), "request-failed");
+    await expectRefused("crew/fix-lyon", () => ({ status: 200, text: "not json" }), "request-failed");
+    await expectRefused("crew/fix-lyon", () => ({ status: 200, text: "{}" }), "request-failed");
+    await expectRefused("crew/fix-lyon", reply([{ filename: SPEC }, ...many]), "request-failed");
+    const f = fake({ body: "x", open: false });
+    f.deps.get = async (url: string) => {
+      if (url.includes("/compare/")) throw new Error("network down https://x");
+      return { status: 200, text: "[]" };
+    };
+    expect(await openPr({ head: "crew/fix-lyon", title: "t", bodyPath: "body.md" }, f.deps)).toBe(1);
+    expect(f.out).toEqual(["open-pr: fail request-failed"]);
+    expect(f.posts()).toBe(0);
+  });
+
+  it("compares main with the validated head, and a request body key cannot change it", async () => {
+    const f = fake({ body: "x", open: false, compare: reply([{ filename: SPEC, status: "modified" }]) });
+    const input = { head: "crew/fix-lyon", title: "t", bodyPath: "body.md", key: "paris", spec: "other" };
+    expect(await openPr(input as never, f.deps)).toBe(0);
+    const compares = f.urls.filter((u) => u.includes("/compare/"));
+    expect(compares).toEqual(["https://api.github.com/repos/ramakrishnanhulk20/aavi/compare/main...crew/fix-lyon"]);
   });
 });

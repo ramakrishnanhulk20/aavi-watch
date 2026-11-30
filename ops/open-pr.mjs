@@ -42,6 +42,44 @@ function validHead(head) {
   return typeof head === 'string' && !/[\r\n]/.test(head) && HEAD_PATTERN.test(head);
 }
 
+// GitHub lists at most 300 files in a compare response, so a count at that size may be cut off and cannot be trusted.
+const COMPARE_FILE_LIMIT = 300;
+
+// The key comes from the validated head, never from the request, so a caller cannot widen the allowed paths.
+async function checkScope(head, token, deps) {
+  const [, action, key] = /^crew\/(onboard|fix)-(.+)$/.exec(head);
+  const spec = `packages/sources/sources/${key}.json`;
+  const fixtures = `packages/sources/test/fixtures/${key}/`;
+
+  // Each segment is encoded on its own so the slash in the branch name stays a slash.
+  const path = `${encodeURIComponent(BASE)}...${head.split('/').map(encodeURIComponent).join('/')}`;
+  const res = await guard('request-failed', () =>
+    deps.get(`https://api.github.com/repos/${REPO}/compare/${path}`, { headers: headers(token) }),
+  );
+  if (!res || res.status !== 200) throw new OpenPrFailure('request-failed');
+  const compare = await guard('request-failed', () => JSON.parse(res.text));
+  const files = compare?.files;
+  if (!Array.isArray(files) || files.length >= COMPARE_FILE_LIMIT) throw new OpenPrFailure('request-failed');
+  for (const f of files) {
+    if (!f || typeof f.filename !== 'string') throw new OpenPrFailure('request-failed');
+    if (f.previous_filename !== undefined && typeof f.previous_filename !== 'string') {
+      throw new OpenPrFailure('request-failed');
+    }
+  }
+
+  const specEntry = files.find((f) => f.filename === spec);
+  if (action === 'fix' ? !specEntry : !specEntry || specEntry.status !== 'added') {
+    throw new OpenPrFailure('no-spec-change');
+  }
+
+  const inScope = (name) => name === spec || name.startsWith(fixtures);
+  for (const f of files) {
+    if (!inScope(f.filename) || (f.previous_filename !== undefined && !inScope(f.previous_filename))) {
+      throw new OpenPrFailure('out-of-scope');
+    }
+  }
+}
+
 export async function openPr({ base = BASE, head, title, bodyPath }, deps) {
   try {
     if (base !== BASE) throw new OpenPrFailure('bad-base');
@@ -65,6 +103,8 @@ export async function openPr({ base = BASE, head, title, bodyPath }, deps) {
     const open = await guard('bad-response', () => JSON.parse(listed.text));
     if (!Array.isArray(open)) throw new OpenPrFailure('bad-response');
     if (open.length > 0) throw new OpenPrFailure('already-open');
+
+    await checkScope(head, token, deps);
 
     const created = await guard('request-failed', () =>
       deps.post(`https://api.github.com/repos/${REPO}/pulls`, {

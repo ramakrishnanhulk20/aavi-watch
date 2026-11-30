@@ -94,6 +94,8 @@ node ~/aavi-watch-tools/open-pr.mjs <branch> <title> <body-file>
 
 On success it prints the pull request URL and nothing else. On failure it prints one short failure kind. It refuses a base other than `main`, a branch that does not match, a branch that already has an open pull request, and a body over the limit. It never prints the pass.
 
+Before it opens anything, it compares `main` with the branch. It refuses with `no-spec-change` when the branch does not change `packages/sources/sources/<key>.json` (for `crew/onboard-<key>`, when that file is not newly added). It refuses with `out-of-scope` when any changed file, or any renamed-from path, is outside that file and `packages/sources/test/fixtures/<key>/`. It refuses with `request-failed` when the comparison fails, cannot be read, or lists 300 or more files.
+
 ### Branch key rule
 
 `<key>` starts with a lowercase letter, then holds only lowercase letters and digits, and is at most 32 characters long. It has no hyphen. The whole string must match, so a key with a trailing newline is refused. As a pattern: `^[a-z][a-z0-9]{0,31}$`.
