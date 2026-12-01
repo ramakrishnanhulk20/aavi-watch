@@ -138,3 +138,49 @@ The Onboarder_Agent in `agents/onboarder.json` asks for `"tools": ["@builtin"]`.
 1. Run the Crew install for the App and read its output. It must report no error or warning about the agent's tools.
 2. Crew registers the file as `~/.kiro/agents/aavi-watch--aavi-onboarder.json` and starts the agent by its declared name `aavi-onboarder`. Confirm that this file exists and declares that name.
 3. If Crew rejects the `@builtin` grant, do not start an onboarding run. Report the exact Crew message and stop.
+
+## Census push
+
+Census push copies the daily counts from two files into the Aavi database. It runs as a systemd timer on the server, as the user `aavi-census`. The files are in `ops/census-push/`. The Head_Chef installs them, and no Crew task does.
+
+### What it reads
+
+It reads two files in the data folder: `census.jsonl` and `fields.jsonl`. It opens no other file, and it never opens anything under `data/agent-runs/`. It reads the database address from the systemd credential `db-url`, which comes from `/etc/aavi-census/db.url`. It ignores any `DATABASE_URL` variable.
+
+### What it can and cannot reach
+
+It can add rows to the two census tables with `INSERT ... ON CONFLICT (source, day) DO NOTHING`, and it can read them back with `SELECT`. It never updates or deletes a row. If a stored row differs from the file, it prints `differs <source> <day>` and leaves the stored row alone. Its output holds counts, source keys and days only. It prints no address, no file line and no part of the connection string.
+
+### Install
+
+Run as root, from the root of this repository.
+
+1. Place the database address in `/etc/aavi-census/db.url` with mode 0600, owned by root. It is the writer login for the `aavi` database.
+2. Run `ops/census-push/install.sh`.
+3. Run `systemctl start aavi-census-push.service` once, so you can check the first run before the timer fires.
+
+The script refuses to run unless you are root. It does not read `db.url` and does not print it.
+
+### Check a run
+
+```sh
+systemctl status aavi-census-push.service
+journalctl -u aavi-census-push.service -n 20 --no-pager
+getfacl /home/ubuntu/.kiro/crew/apps/aavi-watch/data/census.jsonl /home/ubuntu/.kiro/crew/apps/aavi-watch/data/fields.jsonl
+```
+
+`systemctl status` shows whether the last run exited with 0. `journalctl -u` shows the summary line for each file. A failure prints a short kind only, such as `census-push: fail db-error <file>`. `getfacl` shows that `aavi-census` can read the two files and nothing else in the data folder.
+
+### Rotate the writer password
+
+1. In the `aavi` repository, run `db/setup.mjs --rotate`.
+2. Place the new value in `/etc/aavi-census/db.url` with mode 0600.
+3. Run `systemctl start aavi-census-push.service` and check the journal.
+
+### Remove it
+
+Run `ops/census-push/uninstall.sh` as root. It stops the timer, removes the unit files, removes `/opt/aavi-census`, and removes `/etc/aavi-census` with `db.url` inside it. A reinstall after that needs a freshly rotated password, because the old value is gone.
+
+### Why it is not a Crew job
+
+The Crew sandbox has no write fence. A Crew job could write anywhere its user can write, and this job holds a database password that can insert rows. A systemd unit can limit the program to one user, one folder and two readable files, so the push runs there instead.

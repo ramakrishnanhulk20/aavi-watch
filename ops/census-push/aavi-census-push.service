@@ -1,0 +1,27 @@
+[Unit]
+Description=Push the Aavi census rows into the website store
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=aavi-census
+Group=aavi-census
+LoadCredential=db-url:/etc/aavi-census/db.url
+ExecStart=/usr/local/bin/node /opt/aavi-census/census-push.mjs --data /home/ubuntu/.kiro/crew/apps/aavi-watch/data --owner-uid 1000
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+UMask=0077
+MemoryMax=256M
+TimeoutStartSec=120

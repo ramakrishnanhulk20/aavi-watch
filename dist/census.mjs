@@ -1068,7 +1068,10 @@ function timeoutFor(spec, kind) {
     return spec.groupTimeoutMs ?? spec.timeoutMs ?? TIMEOUT_MS;
   return spec.timeoutMs ?? TIMEOUT_MS;
 }
-function readJson(spec, kind, url, deps) {
+async function readJson(spec, kind, url, deps) {
+  if (deps.beforeRequest !== void 0 && !await deps.beforeRequest(spec.key)) {
+    return { ok: false, reason: "network" };
+  }
   let headers;
   if (spec.dialect === "socrata" && typeof deps.appToken === "string" && deps.appToken !== "" && new URL(url).host === new URL(spec.endpoint).host) {
     headers = { "X-App-Token": deps.appToken };
@@ -1371,6 +1374,45 @@ function checkTestBuilding(value) {
     throw new SpecError("testBuilding.number", "must be one to six digits");
   }
 }
+var STATE_FIPS = /^[0-9]{2}$/;
+var PLACE_GEOID = /^[0-9]{7}$/;
+var COUNTY_GEOID = /^[0-9]{5}$/;
+function checkGeoidList(locality, name, shape, digits, stateFips) {
+  const label = `locality.${name}`;
+  const list = locality[name];
+  if (!Array.isArray(list))
+    throw new SpecError(label, "must be a list");
+  if (list.length < 1)
+    throw new SpecError(label, "must not be empty");
+  list.forEach((code, i) => {
+    const at = `${label}[${i}]`;
+    if (typeof code !== "string" || !shape.test(code)) {
+      throw new SpecError(at, `must be a code of exactly ${digits} digits`);
+    }
+    if (!code.startsWith(stateFips))
+      throw new SpecError(at, "must start with locality.stateFips");
+  });
+}
+function checkLocality(locality, spec) {
+  if (!Object.hasOwn(locality, "stateFips"))
+    throw new SpecError("locality.stateFips", "is required");
+  const stateFips = locality.stateFips;
+  if (typeof stateFips !== "string" || !STATE_FIPS.test(stateFips)) {
+    throw new SpecError("locality.stateFips", "must be exactly 2 digits");
+  }
+  const hasPlaces = Object.hasOwn(locality, "placeGeoids");
+  const hasCounties = Object.hasOwn(locality, "countyGeoids");
+  if (hasPlaces)
+    checkGeoidList(locality, "placeGeoids", PLACE_GEOID, 7, stateFips);
+  if (hasCounties)
+    checkGeoidList(locality, "countyGeoids", COUNTY_GEOID, 5, stateFips);
+  if (hasPlaces && hasCounties) {
+    throw new SpecError("locality", "must hold placeGeoids or countyGeoids, not both");
+  }
+  if (!hasPlaces && !Object.hasOwn(spec, "cityField") && !Object.hasOwn(spec, "zipField")) {
+    throw new SpecError("locality.placeGeoids", "is required when the spec has neither cityField nor zipField");
+  }
+}
 function checkDuplicateFields(spec) {
   const seen = /* @__PURE__ */ new Map();
   const note = (name, path) => {
@@ -1449,11 +1491,12 @@ function assertValidSpec(spec) {
   const locality = spec.locality;
   if (!isPlainObject(locality))
     throw new SpecError("locality", "must be an object");
-  checkOnlyKeys(locality, "locality", ["city", "state"]);
+  checkOnlyKeys(locality, "locality", ["city", "state", "stateFips", "placeGeoids", "countyGeoids"]);
   if (Object.hasOwn(locality, "city") || !Object.hasOwn(spec, "zipField")) {
     checkText(locality, "city", "locality.city");
   }
   checkText(locality, "state", "locality.state");
+  checkLocality(locality, spec);
   if (spec.addressPattern !== "prefix" && spec.addressPattern !== "spaced" && spec.addressPattern !== "split") {
     throw new SpecError("addressPattern", "must be prefix, spaced or split");
   }
@@ -1527,7 +1570,7 @@ function assertValidSpec(spec) {
 // node_modules/@aavi/sources/dist/package.json
 var package_default = {
   name: "@aavi/sources",
-  version: "0.9.0",
+  version: "0.10.0",
   type: "module",
   engines: {
     node: ">=22"
@@ -1538,6 +1581,10 @@ var package_default = {
     ".": {
       types: "./dist/src/index.d.ts",
       default: "./dist/src/index.js"
+    },
+    "./buildings": {
+      types: "./dist/scripts/buildings.d.ts",
+      default: "./dist/scripts/buildings.js"
     }
   },
   files: [
@@ -1698,7 +1745,9 @@ var detroit_default = {
   endpoint: "https://utility.arcgis.com/usrsvcs/servers/785ae3fe403c46e48434c9f3108f9c10/rest/services/Service_Lines_Public/FeatureServer/0",
   locality: {
     city: "Detroit",
-    state: "MI"
+    state: "MI",
+    stateFips: "26",
+    placeGeoids: ["2622000"]
   },
   addressField: "PROPERTYADDRESS",
   addressPattern: "prefix",
@@ -1786,7 +1835,7 @@ var denver_default = {
   publisherPage: "https://www.denverwater.org/your-water/water-quality/lead/lead-service-lines/investigative-process",
   dialect: "arcgis",
   endpoint: "https://services.arcgis.com/czCXlxn6hYtK4vdg/arcgis/rest/services/LRP_Inventory_LCRR_DEMO/FeatureServer/0",
-  locality: { city: "Denver", state: "CO" },
+  locality: { city: "Denver", state: "CO", stateFips: "08", placeGeoids: ["0820000"] },
   addressField: "prem_full_addr",
   addressPattern: "prefix",
   cityField: "PREM_CITY",
@@ -1809,7 +1858,7 @@ var philadelphia_default = {
   publisherPage: "https://water.phila.gov/service-line/",
   dialect: "arcgis",
   endpoint: "https://services2.arcgis.com/POWz8dBwmjnei8fu/arcgis/rest/services/vwPublicFacingInventory/FeatureServer/0",
-  locality: { city: "Philadelphia", state: "PA" },
+  locality: { city: "Philadelphia", state: "PA", stateFips: "42", placeGeoids: ["4260000"] },
   addressField: "FullAddr",
   addressPattern: "prefix",
   cityField: "City",
@@ -1834,7 +1883,7 @@ var dallas_default = {
   publisherPage: "https://dallascityhall.com/departments/waterutilities/Pages/Lead-and-Copper-.aspx",
   dialect: "arcgis",
   endpoint: "https://services2.arcgis.com/rwnOSbfKSwyTBcwN/arcgis/rest/services/ServiceLine_viewing_270d198a2a4f44cdbc63b617e6c52ff2/FeatureServer/0",
-  locality: { city: "Dallas", state: "TX" },
+  locality: { city: "Dallas", state: "TX", stateFips: "48", placeGeoids: ["4819000"] },
   addressField: "address",
   addressPattern: "prefix",
   timeoutMs: 3e4,
@@ -1858,7 +1907,7 @@ var stlouis_default = {
   publisherPage: "https://www.arcgis.com/home/item.html?id=80c69343cc2d418fb1796a342a863aac",
   dialect: "arcgis",
   endpoint: "https://services6.arcgis.com/HZXbCkpCSqbGd0vK/arcgis/rest/services/STLWD_LSLI__Read_Only_View/FeatureServer/0",
-  locality: { city: "St. Louis", state: "MO" },
+  locality: { city: "St. Louis", state: "MO", stateFips: "29", placeGeoids: ["2965000"] },
   addressField: "address",
   addressPattern: "spaced",
   timeoutMs: 3e4,
@@ -1881,7 +1930,7 @@ var dc_default = {
   publisherPage: "https://www.dcwater.com/resources/lead/do-you-have-lead-pipes/let-us-help-you-find-out",
   dialect: "arcgis",
   endpoint: "https://geo.dcwater.com/arcgis/rest/services/Public/WaterServiceInfo/MapServer/0",
-  locality: { city: "Washington", state: "DC" },
+  locality: { city: "Washington", state: "DC", stateFips: "11", placeGeoids: ["1150000"] },
   addressField: "PremiseAddress",
   addressPattern: "prefix",
   timeoutMs: 3e4,
@@ -1904,7 +1953,7 @@ var akron_default = {
   publisherPage: "https://www.arcgis.com/home/item.html?id=1a24f272cd504e13a9943f1a8bd98493",
   dialect: "arcgis",
   endpoint: "https://services1.arcgis.com/8roChjXOF0iBhNoB/arcgis/rest/services/City_of_Akron_2024_Ohio_EPA_Service_Line_Inventory/FeatureServer/0",
-  locality: { city: "Akron", state: "OH" },
+  locality: { city: "Akron", state: "OH", stateFips: "39", placeGeoids: ["3901000"] },
   addressField: "Address",
   addressPattern: "prefix",
   cityField: "City",
@@ -1929,7 +1978,8 @@ var nys_default = {
   dialect: "socrata",
   endpoint: "https://health.data.ny.gov/resource/j63k-4n92.json",
   locality: {
-    state: "NY"
+    state: "NY",
+    stateFips: "36"
   },
   addressField: "street_address",
   addressPattern: "prefix",
@@ -2403,7 +2453,7 @@ var pittsburgh_default = {
   endpoint: "https://data.wprdc.org/api/3/action/datastore_search_sql",
   resource: "2ddfd798-b71a-4f78-bc17-8c54c6a30511",
   addressTable: { resource: "65855e14-549e-4992-b5be-d629afc676fa", key: "PARID", leadKey: "parcel_id" },
-  locality: { state: "PA" },
+  locality: { state: "PA", stateFips: "42", countyGeoids: ["42003"] },
   addressField: "PROPERTYADDRESS",
   houseNumberField: "PROPERTYHOUSENUM",
   addressPattern: "split",
@@ -2430,7 +2480,9 @@ var norfolk_default = {
   endpoint: "https://data.norfolk.gov/resource/62wx-9fci.json",
   locality: {
     city: "Norfolk",
-    state: "VA"
+    state: "VA",
+    stateFips: "51",
+    placeGeoids: ["5157000"]
   },
   addressField: "address",
   addressPattern: "prefix",
@@ -2525,6 +2577,33 @@ function specFor(key) {
   return specs.get(key);
 }
 var detroitSpec = specFor("detroit");
+
+// node_modules/@aavi/sources/dist/src/censusRow.js
+var CENSUS_TABLE = {
+  name: "census_days",
+  columns: [
+    "source",
+    "day",
+    "taken_at",
+    "status",
+    "version",
+    "basis",
+    "total",
+    "lead",
+    "grr",
+    "unknown",
+    "non_lead"
+  ]
+};
+var FIELDS_TABLE = {
+  name: "field_days",
+  columns: ["source", "day", "taken_at", "status", "field_count", "fields_hash"]
+};
+var COUNT_COLUMNS = CENSUS_TABLE.columns.slice(7);
+var EARLIEST_MS = Date.parse("2026-11-17T00:00:00.000Z");
+var FUTURE_SLACK_MS = 10 * 60 * 1e3;
+var STORED_CENSUS_KEYS = CENSUS_TABLE.columns;
+var STORED_FIELDS_KEYS = FIELDS_TABLE.columns;
 
 // src/run.ts
 import { mkdir, open, readFile, rename, rm, stat, truncate, writeFile } from "node:fs/promises";

@@ -1,0 +1,11 @@
+[Unit]
+Description=Push the Aavi census rows twice a day
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 UTC
+OnCalendar=*-*-* 12:30:00 UTC
+OnBootSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

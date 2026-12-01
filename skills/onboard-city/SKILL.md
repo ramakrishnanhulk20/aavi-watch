@@ -21,6 +21,11 @@ Follow these in order.
 1. In `/home/ubuntu/aavi-onboard`, run `git fetch`. Create and check out `crew/onboard-<key>` or `crew/fix-<key>` from `origin/main`. Never check out `main` and never push `main`.
 2. For `ONBOARD`, read the layer's own field list, its coded value domains or column descriptions, and its class values with counts. Use read-only requests only. Find the utility's own page that links to the layer.
 3. Write or change only `packages/sources/sources/<key>.json`. Build the class maps only from values the city publishes and from the city's own documentation. Leave an unclear value out of the class map, so it reads unknown. Set `order` to one more than the highest existing order. Set `testBuilding` to a public or government building that you confirm from the city's own sources, starting with city hall. It must never be a home.
+3a. From `@aavi/sources` 0.10.0 on, every spec's locality needs Census codes. Read them from the Census geographies call for the `testBuilding` address: `https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress` with `benchmark` `Public_AR_Current`, `vintage` `Current_Current` and `format` `json`. Use a read-only request. Then fill in the spec's locality:
+   - Take `stateFips` from the `States` result.
+   - For a city utility, take `placeGeoids` from the `Incorporated Places` result.
+   - For a utility that serves a whole county or a whole state, use `countyGeoids` or no list, and give the spec a `cityField` or a `zipField`.
+   - Keep the codes you read and the matched address from the response, to write into the run record in step 8.
 4. From `packages/sources`, run these in order: `npm ci`, `npm run record-fixtures -- <key>`, `npm run gate -- <key>`, `npm test`. Every one must exit successfully before you go on.
 5. If the gate or a test fails, fix only the spec file and its fixtures. Try at most 3 rounds. If it still fails after 3 rounds, stop, write a failed run record (step 8), and do not open a pull request.
 6. Commit only `packages/sources/sources/<key>.json` and `packages/sources/test/fixtures/<key>/`, under the bot identity already set up in this clone. Push with exactly `git push -u origin <branch>`, where `<branch>` is your own branch. Never push any other branch.
@@ -37,8 +42,12 @@ Follow these in order.
    - `endedAt`: the end time, in the same format.
    - `pullRequestUrl`: the pull request URL. Include it only when a pull request was opened.
    - `failureKind`: a short fixed word such as `bad-key`, `gate-failed`, `tests-failed`, `push-failed`, `pr-failed`, or `no-change`. Include it only when the run failed.
+   - `stateFips`: the state code read in step 3a. Include it only when you read one.
+   - `placeGeoids`: the list of place codes from step 3a. Include it only when you used one.
+   - `countyGeoids`: the list of county codes from step 3a. Include it only when you used one.
+   - `matchedAddress`: the matched address from the Census response in step 3a, which is the `testBuilding` address. Include it only when you read one.
 
-   Keep every field at the top level. Do not nest them in an outcome object. Put no address, no row value, no message, no stack and no URL other than the pull request URL in the record. Then stop.
+   Keep every field at the top level. Do not nest them in an outcome object. Put no other address, no row value, no message, no stack and no URL other than the pull request URL in the record. Then stop.
 
 ## Limits that apply at every step
 

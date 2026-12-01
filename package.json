@@ -8,12 +8,14 @@
     "test:py": "node scripts/test-py.mjs"
   },
   "dependencies": {
-    "@aavi/sources": "file:vendor/aavi-sources-0.9.0.tgz"
+    "@aavi/sources": "file:vendor/aavi-sources-0.10.0.tgz"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
+    "@types/pg": "8.23.1",
     "esbuild": "0.28.2",
     "fast-check": "4.10.2",
+    "pg": "8.23.1",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
   }
