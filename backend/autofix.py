@@ -4,8 +4,8 @@ import json
 import os
 import re
 
-from backend import state
-from backend.safefile import Refused, log_refusal, safe_append, safe_read, safe_read_tail, safe_write
+from . import state
+from .safefile import Refused, log_refusal, safe_append, safe_read, safe_read_tail, safe_write
 
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9]{0,31}")
 

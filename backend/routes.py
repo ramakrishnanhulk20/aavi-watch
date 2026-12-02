@@ -7,7 +7,7 @@ from typing import Any
 
 from aiohttp import web
 
-from backend.safefile import Refused, log_refusal, safe_read, safe_write
+from .safefile import Refused, log_refusal, safe_read, safe_write
 
 
 @dataclass(frozen=True)

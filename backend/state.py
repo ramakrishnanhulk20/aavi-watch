@@ -1,7 +1,7 @@
 import os
 import stat as statmod
 
-from backend.safefile import Refused
+from .safefile import Refused
 
 STATE_FOLDER = "/home/ubuntu/.aavi-watch-state"
 LOCK_FILE = os.path.join(STATE_FOLDER, "fix.lock")
