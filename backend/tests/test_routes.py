@@ -68,6 +68,13 @@ class RouteCase(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, True)
         shutil.copyfile(FIXTURE, os.path.join(self.dir, "sources.json"))
+        self.dist = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dist, True)
+        self.build_list = os.path.join(self.dist, "sources.json")
+        shutil.copyfile(FIXTURE, self.build_list)
+        original = routes.BUILD_SOURCES_FILE
+        routes.BUILD_SOURCES_FILE = self.build_list
+        self.addCleanup(setattr, routes, "BUILD_SOURCES_FILE", original)
         self.cron = FakeCron([{"id": "job-1", "name": STORED_NAME, "created_by": STORED_OWNER}])
         self.ctx = SimpleNamespace(data_dir=self.dir, cron=self.cron)
 
@@ -244,18 +251,25 @@ class ResponseShapeTests(RouteCase):
 
 
 class MissingSourcesTests(RouteCase):
-    def test_missing_sources_gives_empty_summary_and_rejects_clear(self):
+    def test_missing_run_time_sources_gives_empty_summary_but_clear_still_checks_the_build_list(self):
         os.remove(os.path.join(self.dir, "sources.json"))
-        self.check_empty_and_rejecting()
+        self.write("flags.json", json.dumps({"testford": "x"}))
+        self.assertEqual(self.call(routes.get_summary).body, {"sources": []})
+        reply = self.post_json(routes.post_clear_flag, {"key": "testford"})
+        self.assertEqual((reply.status, reply.body), (200, {"cleared": True}))
 
-    def test_unparseable_sources_gives_empty_summary_and_rejects_clear(self):
-        self.write("sources.json", "{not json")
-        self.check_empty_and_rejecting()
+    def test_missing_build_list_rejects_clear_and_changes_nothing(self):
+        os.remove(self.build_list)
+        self.check_rejecting()
 
-    def check_empty_and_rejecting(self):
+    def test_unparseable_build_list_rejects_clear_and_changes_nothing(self):
+        with open(self.build_list, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        self.check_rejecting()
+
+    def check_rejecting(self):
         self.write("flags.json", json.dumps({"testford": "x"}))
         before = snapshot(self.dir)
-        self.assertEqual(self.call(routes.get_summary).body, {"sources": []})
         for key in ("testford", SHORT_KEY, LONG_KEY):
             reply = self.post_json(routes.post_clear_flag, {"key": key})
             self.assertGreaterEqual(reply.status, 400)

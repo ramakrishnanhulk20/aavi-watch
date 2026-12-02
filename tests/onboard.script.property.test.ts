@@ -74,12 +74,14 @@ function makeSandbox(openPrefix: string, priorToday: number, priorOld: number): 
   const script = join(root, "onboard.sh");
   const patched = scriptSource
     .replace(/^TOKEN_FILE=\/run\/aavi-bot\/token$/m, `TOKEN_FILE=${fwd(token)}`)
-    .replace(/^CLONE=.*$/m, `CLONE=${CLONE_PATH}`);
+    .replace(/^CLONE=.*$/m, `CLONE=${CLONE_PATH}`)
+    .replace(/^STATE_DIR=.*$/m, `STATE_DIR=${fwd(join(root, "aavi-state"))}`);
   writeFileSync(script, patched);
 
-  const dataDir = join(home, ".kiro", "crew", "apps", "aavi-watch", "data");
-  mkdirSync(dataDir, { recursive: true });
-  const runsFile = join(dataDir, "onboard-runs.jsonl");
+  const stateDir = join(root, "aavi-state");
+  mkdirSync(stateDir, { recursive: true });
+  mkdirSync(home, { recursive: true });
+  const runsFile = join(stateDir, "onboard-runs.jsonl");
   const lines: string[] = [];
   for (let i = 0; i < priorOld; i++) lines.push(`{"at":"2000-01-01T00:00:0${i % 10}Z","key":"old","kind":"onboard"}`);
   for (let i = 0; i < priorToday; i++) lines.push(`{"at":"${TODAY()}T00:00:0${i % 10}Z","key":"prior","kind":"fix"}`);
@@ -299,6 +301,32 @@ describe("onboard.sh (Property 6)", () => {
       }
     }
   }, 120_000);
+
+  it("refuses a FIX run while the lock is held and leaves ONBOARD alone, and frees the lock after every FIX run", () => {
+    fc.assert(
+      fc.property(goodKey, openPrefix, fc.boolean(), (key, open, held) => {
+        const sb = makeSandbox(open, 0, 0);
+        const lock = join(sb.runsFile, "..", "fix.lock");
+        try {
+          if (held) writeFileSync(lock, "");
+          const fix = runScript(sb, ["FIX", key]);
+          if (held) {
+            expect(fix.status).toBe(1);
+            expect(fix.stderr.trim()).toBe("onboard: refused lock-held");
+            expect(callsOf(sb, "curl")).toEqual([]);
+            expect(callsOf(sb, "kirocrew")).toEqual([]);
+            expect(existsSync(lock)).toBe(true);
+          } else {
+            expect(existsSync(lock)).toBe(false);
+            expect(fix.status).toBe(open === "none" ? 0 : 1);
+          }
+        } finally {
+          rmSync(sb.root, { recursive: true, force: true });
+        }
+      }),
+      { numRuns: 30 },
+    );
+  }, 300_000);
 
   it("pins the pass path", () => {
     expect(scriptSource).toMatch(/^TOKEN_FILE=\/run\/aavi-bot\/token$/m);

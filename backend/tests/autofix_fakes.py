@@ -12,6 +12,23 @@ import os
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from backend import autofix, state
+
+STATE_NAMES = ("autofix.json", "onboard-runs.jsonl")
+_ORIGINAL_PATHS = (state.STATE_FOLDER, autofix.SOURCES_LIST_PATH)
+REAL_OPEN_PR_CHECK = autofix.open_pr_check
+
+
+async def clean_pr_check(key):
+    """Stands in for the GitHub request: no open pull request."""
+    return True
+
+
+def restore_paths():
+    """Undo make_ctx's redirect and fake. Test classes register this as a cleanup."""
+    state.STATE_FOLDER, autofix.SOURCES_LIST_PATH = _ORIGINAL_PATHS
+    autofix.open_pr_check = REAL_OPEN_PR_CHECK
+
 
 class FakeCron:
     """Follows the documented behavior of Crew 0.13.1's cron handle."""
@@ -198,7 +215,23 @@ class FakeLogger:
         return [args for _level, args in self.records]
 
 
-def make_ctx(tmpdir, jobs=None, run_script=None, logger_raises=False):
+def state_dir(ctx):
+    return os.path.join(str(ctx.data_dir), "state-folder")
+
+
+def build_sources_path(ctx):
+    return os.path.join(str(ctx.data_dir), "build-sources.json")
+
+
+def make_ctx(tmpdir, jobs=None, run_script=None, logger_raises=False, real_pr_check=False):
+    """Points the module-level State_Folder and build-time Sources_List at this folder.
+
+    The Open_PR_Check is replaced by one that finds no pull request, unless real_pr_check is set.
+    Callers must register restore_paths as a cleanup.
+    """
+    state.STATE_FOLDER = os.path.join(str(tmpdir), "state-folder")
+    autofix.SOURCES_LIST_PATH = os.path.join(str(tmpdir), "build-sources.json")
+    autofix.open_pr_check = REAL_OPEN_PR_CHECK if real_pr_check else clean_pr_check
     return SimpleNamespace(
         data_dir=str(tmpdir),
         cron=FakeCron(jobs, run_script),
@@ -206,8 +239,21 @@ def make_ctx(tmpdir, jobs=None, run_script=None, logger_raises=False):
     )
 
 
+def _folder_for(ctx, name):
+    if name in STATE_NAMES:
+        folder = state_dir(ctx)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        return folder
+    return str(ctx.data_dir)
+
+
 def _write_text(ctx, name, text):
-    with open(os.path.join(str(ctx.data_dir), name), "w", encoding="utf-8") as handle:
+    with open(os.path.join(_folder_for(ctx, name), name), "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def write_text_at(path, text):
+    with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
 
 
@@ -221,7 +267,16 @@ def write_flags(ctx, flags):
 
 def write_sources(ctx, keys):
     # Same shape as backend/tests/fixtures/sources.json: an object with a "sources" list.
-    write_json(ctx, "sources.json", {"sources": [{"key": key} for key in keys]})
+    # The build-time list decides validity. The run-time copy is written too, so a test can
+    # make the two differ.
+    listing = {"sources": [{"key": key} for key in keys]}
+    write_json(ctx, "sources.json", listing)
+    write_build_sources(ctx, keys)
+
+
+def write_build_sources(ctx, keys):
+    with open(build_sources_path(ctx), "w", encoding="utf-8") as handle:
+        json.dump({"sources": [{"key": key} for key in keys]}, handle)
 
 
 def write_ledger(ctx, ledger):
@@ -238,12 +293,12 @@ def write_runs(ctx, lines):
 
 
 def read_json(ctx, name):
-    with open(os.path.join(str(ctx.data_dir), name), encoding="utf-8") as handle:
+    with open(os.path.join(_folder_for(ctx, name), name), encoding="utf-8") as handle:
         return json.load(handle)
 
 
 def read_runs(ctx):
-    path = os.path.join(str(ctx.data_dir), "onboard-runs.jsonl")
+    path = os.path.join(state_dir(ctx), "onboard-runs.jsonl")
     if not os.path.exists(path):
         return []
     with open(path, encoding="utf-8") as handle:
@@ -254,7 +309,7 @@ def snapshot_files(ctx, names):
     """Bytes of each named file, or None when absent, to compare before and after a Round."""
     result = {}
     for name in names:
-        path = os.path.join(str(ctx.data_dir), name)
+        path = os.path.join(_folder_for(ctx, name), name)
         if os.path.exists(path):
             with open(path, "rb") as handle:
                 result[name] = handle.read()
@@ -272,6 +327,8 @@ def fix_job(job_id="job-1", name="aavi-fix", **fields):
         "agent_id": "aavi-onboarder",
         "approval_mode": "auto",
         "enabled": False,
+        "timeout_secs": autofix.TIMEOUT_SECS,
+        "persistent_session": False,
     }
     job.update(copy.deepcopy(fields))
     return job

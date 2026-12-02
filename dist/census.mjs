@@ -101,7 +101,7 @@ function sideResult(side) {
   if (!side)
     return "not-published";
   const raiseClasses = side.raise.map((p) => p.class);
-  const cls = side.official ? applyRaise(side.official.class, raiseClasses) : overallClass(raiseClasses);
+  const cls = side.official ? applyRaise(side.official.class, raiseClasses) : null;
   const parts = side.official ? [side.official, ...side.raise] : side.raise;
   return { class: cls, parts };
 }
@@ -135,6 +135,9 @@ function classifyRecord(row, spec) {
     homeSide: sideResult(home)
   };
 }
+
+// node_modules/@aavi/sources/dist/src/feed.js
+import { createHash } from "node:crypto";
 
 // node_modules/@aavi/sources/dist/src/dialects/arcgis.js
 var arcgis_exports = {};
@@ -184,7 +187,17 @@ function rowAddress(spec, row) {
     const trimmedStreet = trimEdges(street);
     if (trimmedNumber === "" || trimmedStreet === "")
       return null;
-    return `${trimmedNumber} ${trimmedStreet}`;
+    if (spec.fractionField === void 0)
+      return `${trimmedNumber} ${trimmedStreet}`;
+    const fraction = row[spec.fractionField];
+    if (fraction === null || fraction === void 0)
+      return `${trimmedNumber} ${trimmedStreet}`;
+    if (typeof fraction !== "string")
+      return null;
+    const trimmedFraction = trimEdges(fraction);
+    if (trimmedFraction === "")
+      return `${trimmedNumber} ${trimmedStreet}`;
+    return `${trimmedNumber} ${trimmedFraction} ${trimmedStreet}`;
   }
   const address = row[spec.addressField];
   return nonEmptyString(address) ? address : null;
@@ -375,6 +388,31 @@ function readRecordDate(body) {
   const info = body.editingInfo;
   return { kind: "value", value: isObject(info) ? info.dataLastEditDate : void 0 };
 }
+function byCodePoint(a, b) {
+  const x = Array.from(a);
+  const y = Array.from(b);
+  const n = Math.min(x.length, y.length);
+  for (let i = 0; i < n; i++) {
+    const d = x[i].codePointAt(0) - y[i].codePointAt(0);
+    if (d !== 0)
+      return d;
+  }
+  return x.length - y.length;
+}
+function codesOf(domain) {
+  if (!isObject(domain) || domain.type !== "codedValue" || !Array.isArray(domain.codedValues))
+    return void 0;
+  const codes = [];
+  for (const value of domain.codedValues) {
+    if (!isObject(value))
+      return void 0;
+    const code = value.code;
+    if (typeof code !== "string" && typeof code !== "number")
+      return void 0;
+    codes.push(String(code));
+  }
+  return [...new Set(codes)].sort(byCodePoint);
+}
 function fieldListUrl(spec) {
   return `${spec.endpoint}?f=json`;
 }
@@ -388,7 +426,8 @@ function readFieldList(_spec, bodies) {
     if (!isObject(entry) || typeof entry.name !== "string" || typeof entry.type !== "string") {
       return { kind: "failed", reason: "bad-shape" };
     }
-    fields.push({ name: entry.name, type: entry.type });
+    const codes = codesOf(entry.domain);
+    fields.push(codes === void 0 ? { name: entry.name, type: entry.type } : { name: entry.name, type: entry.type, codes });
   }
   return { kind: "fields", fields };
 }
@@ -430,7 +469,7 @@ function addressColumn(field) {
 function column(spec, field) {
   if (spec.addressTable === void 0)
     return leadColumn(field);
-  const inAddressTable = field === spec.addressField || field === spec.houseNumberField || field === spec.zipField || field === spec.cityField;
+  const inAddressTable = field === spec.addressField || field === spec.houseNumberField || field === spec.zipField || field === spec.fractionField || field === spec.unitField || field === spec.cityField;
   return inAddressTable ? addressColumn(field) : leadColumn(field);
 }
 function from(spec, joined) {
@@ -547,6 +586,10 @@ function addressAtUrl2(spec, id, where) {
   const names = [spec.addressField];
   if (spec.houseNumberField !== void 0)
     names.push(spec.houseNumberField);
+  if (spec.fractionField !== void 0)
+    names.push(spec.fractionField);
+  if (spec.unitField !== void 0)
+    names.push(spec.unitField);
   if (spec.zipField !== void 0)
     names.push(spec.zipField);
   const list = names.map((f) => column(spec, f)).join(", ");
@@ -1154,17 +1197,28 @@ async function queryFieldList(spec, deps = {}) {
   for (const entry of read.fields) {
     if (typeof entry !== "object" || entry === null)
       return { kind: "failed", reason: "bad-shape" };
-    const { name, type } = entry;
+    const { name, type, codes } = entry;
     if (typeof name !== "string" || typeof type !== "string")
       return { kind: "failed", reason: "bad-shape" };
     if (seen.has(name))
       return { kind: "failed", reason: "bad-shape" };
     seen.add(name);
-    fields.push({ name, type });
+    if (codes === void 0) {
+      fields.push({ name, type });
+    } else if (Array.isArray(codes) && codes.every((c) => typeof c === "string")) {
+      fields.push({ name, type, codes: [...codes].sort(compareCodePoints) });
+    } else {
+      return { kind: "failed", reason: "bad-shape" };
+    }
   }
   fields.sort((a, b) => compareCodePoints(a.name, b.name));
   return { kind: "fields", fields };
 }
+function fieldFingerprint(fields) {
+  const entries = [...fields].sort((a, b) => compareCodePoints(a.name, b.name)).map((f) => [f.name, f.type, f.codes === void 0 ? null : [...f.codes].sort(compareCodePoints)]);
+  return createHash("sha256").update(JSON.stringify(entries)).digest("hex");
+}
+var FIELD_LIST_WINDOW_MS = 15 * 60 * 1e3;
 
 // node_modules/@aavi/sources/dist/src/spec.js
 var SpecError = class extends Error {
@@ -1190,7 +1244,8 @@ var REQUIRED_FIELDS = [
   "addressPattern",
   "asOf",
   "order",
-  "testBuilding"
+  "testBuilding",
+  "fieldsHash"
 ];
 var OPTIONAL_FIELDS = [
   "exclude",
@@ -1203,8 +1258,11 @@ var OPTIONAL_FIELDS = [
   "groupTimeoutMs",
   "resource",
   "addressTable",
-  "houseNumberField"
+  "houseNumberField",
+  "fractionField",
+  "unitField"
 ];
+var FIELDS_HASH = /^[0-9a-f]{64}$/;
 var RESERVED_NAMES = ["n", "N"];
 var GROUP_TIMEOUT_MIN_MS = 1e3;
 var GROUP_TIMEOUT_MAX_MS = 12e4;
@@ -1433,6 +1491,10 @@ function checkDuplicateFields(spec) {
     note(spec.zipField, "zipField");
   if (spec.houseNumberField !== void 0)
     note(spec.houseNumberField, "houseNumberField");
+  if (spec.fractionField !== void 0)
+    note(spec.fractionField, "fractionField");
+  if (spec.unitField !== void 0)
+    note(spec.unitField, "unitField");
   for (const declared of declaredParts(spec))
     note(declared.part.field, `${declared.path}.field`);
 }
@@ -1521,6 +1583,13 @@ function assertValidSpec(spec) {
       throw new SpecError("exclude.value", `must be 1 to ${MAX_STRING} characters`);
     }
   }
+  if (typeof spec.fieldsHash !== "string" || !FIELDS_HASH.test(spec.fieldsHash)) {
+    throw new SpecError("fieldsHash", "must be 64 lowercase hex characters");
+  }
+  if (Object.hasOwn(spec, "fractionField"))
+    checkIdentifier(spec.fractionField, "fractionField");
+  if (Object.hasOwn(spec, "unitField"))
+    checkIdentifier(spec.unitField, "unitField");
   if (Object.hasOwn(spec, "cityField"))
     checkIdentifier(spec.cityField, "cityField");
   if (Object.hasOwn(spec, "zipField"))
@@ -1570,7 +1639,7 @@ function assertValidSpec(spec) {
 // node_modules/@aavi/sources/dist/package.json
 var package_default = {
   name: "@aavi/sources",
-  version: "0.10.0",
+  version: "0.11.1",
   type: "module",
   engines: {
     node: ">=22"
@@ -1600,6 +1669,7 @@ var package_default = {
     accuracy: "node --dns-result-order=ipv4first dist/scripts/accuracy.js",
     census: "node --dns-result-order=ipv4first dist/scripts/census.js",
     crosscheck: "node --dns-result-order=ipv4first dist/scripts/crosscheck.js",
+    fingerprint: "node --dns-result-order=ipv4first dist/scripts/fingerprint.js",
     gate: "node --dns-result-order=ipv4first dist/scripts/gate.js",
     lookup: "node --dns-result-order=ipv4first dist/scripts/lookup.js",
     prove: "node --dns-result-order=ipv4first dist/scripts/prove.js",
@@ -1733,6 +1803,7 @@ async function census(spec, deps = {}) {
 var detroit_default = {
   key: "detroit",
   order: 1,
+  fieldsHash: "bd4c416b682f60b50a8658957b1a47667d40f919a19f77480912717650dad5ad",
   testBuilding: {
     number: "2",
     typedStreet: "Woodward Ave",
@@ -1825,6 +1896,7 @@ var detroit_default = {
 var denver_default = {
   key: "denver",
   order: 2,
+  fieldsHash: "d51d181ce32c7a2e462796ae01ed561ce1ff633333ca87ea6cdd514a5d8fe60f",
   testBuilding: {
     number: "10",
     typedStreet: "W 14th Ave Pkwy",
@@ -1848,6 +1920,7 @@ var denver_default = {
 var philadelphia_default = {
   key: "philadelphia",
   order: 3,
+  fieldsHash: "1f58e5ede6a214da634ab41f8c811d977b21b5cc698a923e6778b3e50f096be2",
   testBuilding: {
     number: "1400",
     typedStreet: "John F Kennedy Blvd",
@@ -1873,6 +1946,7 @@ var philadelphia_default = {
 var dallas_default = {
   key: "dallas",
   order: 4,
+  fieldsHash: "72bd3728feb66533da4f299683596ce690fa685e06e620a0c176dc5b26acf862",
   testBuilding: {
     number: "1500",
     typedStreet: "Marilla St",
@@ -1897,6 +1971,7 @@ var dallas_default = {
 var stlouis_default = {
   key: "stlouis",
   order: 5,
+  fieldsHash: "e61f65e5ea346f833c022434fce6a274db369617cd86d11eaa45d560d534b878",
   testBuilding: {
     number: "1200",
     typedStreet: "Market St",
@@ -1920,6 +1995,7 @@ var stlouis_default = {
 var dc_default = {
   key: "dc",
   order: 6,
+  fieldsHash: "3fc64ebc4e15ffaac4dc215d9bb84a321d82a13dc16a4ca8659b40636b2bf3fe",
   testBuilding: {
     number: "2000",
     typedStreet: "14th St NW",
@@ -1943,6 +2019,7 @@ var dc_default = {
 var akron_default = {
   key: "akron",
   order: 7,
+  fieldsHash: "8642b7eb3b27b7d6e5d1182f87accbf64c5ee3570f2977e004208d45ef496452",
   testBuilding: {
     number: "166",
     typedStreet: "S High St",
@@ -1967,6 +2044,7 @@ var akron_default = {
 var nys_default = {
   key: "nys",
   order: 8,
+  fieldsHash: "49bf677d5adf127d12ad21ce6c132f875e584279404d703c7f249a4be7b9d6f6",
   testBuilding: {
     number: "65",
     typedStreet: "Niagara Sq",
@@ -2130,7 +2208,7 @@ var nys_default = {
           "empty lot": "unknown",
           "Unknown - likely lead": "unknown",
           "Ductile iron": "non-lead",
-          "Iron Calvanized & Copper": "unknown",
+          "Iron Calvanized & Copper": "galvanized-requiring-replacement",
           "KNOW OTHER": "unknown",
           "D.I": "unknown",
           "None (Cold Storage)": "unknown",
@@ -2323,7 +2401,7 @@ var nys_default = {
           "Other known": "unknown",
           '2"plastic 3 lines': "unknown",
           "Part of a Manifold connection - service info in another record. See Notes.": "unknown",
-          Galavnized: "unknown",
+          Galavnized: "galvanized-requiring-replacement",
           "SERVICE IN ACTIVE": "unknown",
           "UNKNOWN BUT UNLIKELY LEAD": "unknown",
           "Copper Or Pe": "unknown",
@@ -2340,8 +2418,8 @@ var nys_default = {
           '1/2" Galvanized': "galvanized-requiring-replacement",
           "known Other": "non-lead",
           Steel: "unknown",
-          "Copper/Lead": "unknown",
-          Galavanized: "unknown",
+          "Copper/Lead": "lead",
+          Galavanized: "galvanized-requiring-replacement",
           "3/4' Copper": "unknown",
           "Ductile then Copper": "unknown",
           "Lead-lined galvanized": "lead",
@@ -2361,7 +2439,7 @@ var nys_default = {
           Plasitc: "unknown",
           COpper: "non-lead",
           CoppeR: "non-lead",
-          GSLRR: "unknown",
+          GSLRR: "galvanized-requiring-replacement",
           "Know Other": "unknown",
           '1" plastic single line': "unknown",
           "Black Iron": "unknown",
@@ -2396,7 +2474,7 @@ var nys_default = {
           eliminated: "unknown",
           Galv: "galvanized-requiring-replacement",
           "Galvanized\\Copper": "galvanized-requiring-replacement",
-          "Galvanized/Lead?": "galvanized-requiring-replacement",
+          "Galvanized/Lead?": "lead",
           Galvanzied: "galvanized-requiring-replacement",
           "Iron to Copper": "unknown",
           "lead including lead-lined galvanized": "lead",
@@ -2407,10 +2485,10 @@ var nys_default = {
           null: "unknown",
           other: "unknown",
           "other known": "unknown",
-          PB: "unknown",
+          PB: "lead",
           "Pex Line": "unknown",
           "Pex Pipe": "unknown",
-          "PEX to GIP": "unknown",
+          "PEX to GIP": "galvanized-requiring-replacement",
           plactic: "unknown",
           Plastc: "unknown",
           "Plastic/Galv": "galvanized-requiring-replacement",
@@ -2441,6 +2519,7 @@ var nys_default = {
 var pittsburgh_default = {
   key: "pittsburgh",
   order: 9,
+  fieldsHash: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   testBuilding: {
     number: "414",
     typedStreet: "Grant St",
@@ -2456,6 +2535,8 @@ var pittsburgh_default = {
   locality: { state: "PA", stateFips: "42", countyGeoids: ["42003"] },
   addressField: "PROPERTYADDRESS",
   houseNumberField: "PROPERTYHOUSENUM",
+  fractionField: "PROPERTYFRACTION",
+  unitField: "PROPERTYUNIT",
   addressPattern: "split",
   zipField: "PROPERTYZIP",
   timeoutMs: 3e4,
@@ -2468,6 +2549,7 @@ var pittsburgh_default = {
 var norfolk_default = {
   key: "norfolk",
   order: 10,
+  fieldsHash: "d9369fd4975c1e7a58b95ff59ff78b4d93ef6b31012757d5910b9715e0ad479e",
   testBuilding: {
     number: "810",
     typedStreet: "Union St",
@@ -2613,15 +2695,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/fields.ts
-import { createHash } from "node:crypto";
 function byName(a, b) {
   if (a.name < b.name) return -1;
   if (a.name > b.name) return 1;
   return 0;
-}
-function fingerprint(fields) {
-  const pairs = [...fields].sort(byName).map((f) => ({ name: f.name, type: f.type }));
-  return createHash("sha256").update(JSON.stringify(pairs)).digest("hex");
 }
 function diffFields(oldFields, newFields) {
   const before = new Map(oldFields.map((f) => [f.name, f.type]));
@@ -2643,8 +2720,8 @@ async function fieldLine(key, spec, deps) {
   try {
     const outcome = await deps.queryFieldList(spec);
     if (outcome.kind === "fields") {
-      const fields = outcome.fields.map((f) => ({ name: f.name, type: f.type })).sort(byName);
-      return { source: key, takenAt, fields, hash: fingerprint(fields) };
+      const fields = outcome.fields.map((f) => f.codes === void 0 ? { name: f.name, type: f.type } : { name: f.name, type: f.type, codes: [...f.codes] }).sort(byName);
+      return { source: key, takenAt, fields, hash: fieldFingerprint(fields) };
     }
   } catch {
   }
@@ -2652,6 +2729,21 @@ async function fieldLine(key, spec, deps) {
 }
 
 // src/flags.ts
+function fellSharply(previous, current) {
+  if (!Number.isSafeInteger(previous) || !Number.isSafeInteger(current)) return false;
+  if (previous <= 0 || current >= previous) return false;
+  return (BigInt(previous) - BigInt(current)) * 10n > BigInt(previous);
+}
+function countDrop(previous, current, takenAt) {
+  if (previous === null) return null;
+  if (!fellSharply(previous.lead, current.lead) && !fellSharply(previous.unknown, current.unknown)) return null;
+  return {
+    kind: "count-drop",
+    since: takenAt,
+    lead: { previous: previous.lead, current: current.lead },
+    unknown: { previous: previous.unknown, current: current.unknown }
+  };
+}
 function isStringArray(v) {
   return Array.isArray(v) && v.every((x) => typeof x === "string");
 }
@@ -2659,6 +2751,16 @@ function isFlagRecord(v) {
   if (typeof v !== "object" || v === null) return false;
   const r = v;
   return typeof r.since === "string" && typeof r.oldHash === "string" && typeof r.newHash === "string" && isStringArray(r.added) && isStringArray(r.removed) && isStringArray(r.changedTypes);
+}
+function isCountPair(v) {
+  if (typeof v !== "object" || v === null) return false;
+  const r = v;
+  return typeof r.previous === "number" && typeof r.current === "number";
+}
+function isCountDropRecord(v) {
+  if (typeof v !== "object" || v === null) return false;
+  const r = v;
+  return r.kind === "count-drop" && typeof r.since === "string" && isCountPair(r.lead) && isCountPair(r.unknown);
 }
 async function readFlags(files, path) {
   const text = await files.read(path);
@@ -2672,7 +2774,7 @@ async function readFlags(files, path) {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("bad-flags");
   const flags = /* @__PURE__ */ Object.create(null);
   for (const [key, value] of Object.entries(parsed)) {
-    if (!isFlagRecord(value)) throw new Error("bad-flags");
+    if (!isFlagRecord(value) && !isCountDropRecord(value)) throw new Error("bad-flags");
     flags[key] = value;
   }
   return flags;
@@ -2682,6 +2784,13 @@ async function writeFlags(files, path, flags) {
 }
 async function setFlag(files, path, key, record) {
   const flags = await readFlags(files, path);
+  flags[key] = record;
+  await writeFlags(files, path, flags);
+}
+async function setCountDropFlag(files, path, key, record) {
+  const flags = await readFlags(files, path);
+  const existing = flags[key];
+  if (existing !== void 0 && !("kind" in existing)) return;
   flags[key] = record;
   await writeFlags(files, path, flags);
 }
@@ -2806,6 +2915,14 @@ async function writeLine(files, dataDir, logPath, line) {
     return false;
   }
 }
+var FLAG_SAVE_FAILED = "flag-save-failed";
+function baselineHash(stored, fields) {
+  try {
+    return fieldFingerprint(fields);
+  } catch {
+    return stored;
+  }
+}
 function lastSuccessful(text, key) {
   if (text === null) return null;
   let found = null;
@@ -2814,7 +2931,7 @@ function lastSuccessful(text, key) {
     try {
       const v = JSON.parse(raw);
       if (v.source === key && typeof v.hash === "string" && Array.isArray(v.fields)) {
-        found = { hash: v.hash, fields: v.fields };
+        found = { hash: baselineHash(v.hash, v.fields), fields: v.fields };
       }
     } catch {
     }
@@ -2841,15 +2958,38 @@ function censusLine(result) {
   };
   return line;
 }
+function lastOkCensusLine(text, key) {
+  if (text === null) return null;
+  let found = null;
+  for (const raw of text.split("\n")) {
+    if (raw === "") continue;
+    try {
+      const v = JSON.parse(raw);
+      if (v.source !== key || v.failure !== void 0) continue;
+      const lead = v.counts?.lead;
+      const unknown = v.counts?.unknown;
+      if (typeof lead === "number" && typeof unknown === "number") found = { lead, unknown };
+    } catch {
+    }
+  }
+  return found;
+}
 async function censusOne(key, spec, deps, dataDir) {
   const logPath = join(dataDir, "census.jsonl");
   let ok = false;
   let summary;
   let line;
+  let result = null;
+  let previous = null;
   try {
-    const result = await deps.census(spec);
+    result = await deps.census(spec);
     summary = formatSummary(result);
     line = JSON.stringify(censusLine(result)) + "\n";
+    try {
+      previous = lastOkCensusLine(await deps.files.read(logPath), key);
+    } catch {
+      previous = null;
+    }
     ok = true;
   } catch (e) {
     const failure = { source: key, takenAt: (/* @__PURE__ */ new Date()).toISOString(), failure: kindOf(e) ?? "bad-spec" };
@@ -2861,26 +3001,45 @@ async function censusOne(key, spec, deps, dataDir) {
     return false;
   }
   deps.out(summary);
+  if (ok && result !== null) await flagCountDrop(key, previous, result, deps, dataDir);
   return ok;
+}
+async function flagCountDrop(key, previous, result, deps, dataDir) {
+  const record = countDrop(previous, { lead: result.counts.lead, unknown: result.counts.unknown }, result.takenAt);
+  if (record === null) return;
+  try {
+    await setCountDropFlag(deps.files, join(dataDir, "flags.json"), key, record);
+  } catch {
+    deps.out(`${key} error: write-failed`);
+    return;
+  }
+  deps.out(`count-drop: ${key}`);
 }
 async function fieldsOne(key, spec, deps, dataDir) {
   const fieldsPath = join(dataDir, "fields.jsonl");
   const flagsPath = join(dataDir, "flags.json");
   const previous = lastSuccessful(await deps.files.read(fieldsPath), key);
   const outcome = await fieldLine(key, spec, deps);
+  let changed = false;
+  if ("hash" in outcome && previous !== null && previous.hash !== outcome.hash) {
+    changed = true;
+    const diff = diffFields(previous.fields, outcome.fields);
+    try {
+      await setFlag(deps.files, flagsPath, key, {
+        since: outcome.takenAt,
+        oldHash: previous.hash,
+        newHash: outcome.hash,
+        ...diff
+      });
+    } catch {
+      throw new Error(FLAG_SAVE_FAILED);
+    }
+  }
   if (!await writeLine(deps.files, dataDir, fieldsPath, JSON.stringify(outcome) + "\n")) {
     deps.out(`${key} error: write-failed`);
     return;
   }
-  if (!("hash" in outcome) || previous === null || previous.hash === outcome.hash) return;
-  const diff = diffFields(previous.fields, outcome.fields);
-  await setFlag(deps.files, flagsPath, key, {
-    since: outcome.takenAt,
-    oldHash: previous.hash,
-    newHash: outcome.hash,
-    ...diff
-  });
-  deps.out(`field-change: ${key}`);
+  if (changed) deps.out(`field-change: ${key}`);
 }
 async function run(deps) {
   const dataDir = join(deps.appFolder, "data");
@@ -2906,8 +3065,13 @@ async function run(deps) {
     }
     try {
       await fieldsOne(key, spec, deps, dataDir);
-    } catch {
-      deps.out(`${key} error: unexpected`);
+    } catch (e) {
+      if (e instanceof Error && e.message === FLAG_SAVE_FAILED) {
+        exitCode = 1;
+        deps.out(`${key} error: flag-save-failed`);
+      } else {
+        deps.out(`${key} error: unexpected`);
+      }
     }
   }
   return exitCode;

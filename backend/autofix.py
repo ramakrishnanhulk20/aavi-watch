@@ -4,6 +4,9 @@ import json
 import os
 import re
 
+from backend import state
+from backend.safefile import Refused, log_refusal, safe_append, safe_read, safe_read_tail, safe_write
+
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9]{0,31}")
 
 JOB_NAME = "aavi-fix"
@@ -20,6 +23,13 @@ FLAGS_FILE = "flags.json"
 SOURCES_FILE = "sources.json"
 LEDGER_FILE = "autofix.json"
 RUNS_FILE = "onboard-runs.jsonl"
+LOCK_NAME = "fix.lock"
+ONBOARD_JOB_PREFIX = "aavi-watch-onboard-"
+
+# Same repository and request as scripts/onboard.sh.
+GITHUB_OWNER = "ramakrishnanhulk20"
+PULLS_URL = "https://api.github.com/repos/" + GITHUB_OWNER + "/aavi/pulls"
+TOKEN_FILE = "/run/aavi-bot/token"
 
 MAX_JSON_BYTES = 1024 * 1024
 MAX_TAIL_BYTES = 8 * 1024 * 1024
@@ -48,24 +58,39 @@ def _log(ctx, word):
         pass
 
 
-def _path(ctx, name):
+def _data_path(ctx, name):
     return os.path.join(str(ctx.data_dir), name)
+
+
+def _state_path(name):
+    # Read at call time so the one STATE_FOLDER constant stays the single source.
+    return os.path.join(state.STATE_FOLDER, name)
+
+
+# The list the build wrote next to the bundle. The run-time data/sources.json sits in a folder
+# the sandbox can write, so it never decides which Source_Keys are valid.
+SOURCES_LIST_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dist", SOURCES_FILE)
+
+
+def _owner_uid():
+    getuid = getattr(os, "getuid", None)
+    return getuid() if getuid is not None else 0
 
 
 class _Unreadable(Exception):
     pass
 
 
-def _read_json(path, required):
+def _read_json(ctx, path, required):
     """Return parsed JSON, or {} for an absent optional file. Raise _Unreadable otherwise."""
-    try:
-        with open(path, "rb") as handle:
-            raw = handle.read(MAX_JSON_BYTES + 1)
-    except FileNotFoundError:
+    if not os.path.lexists(path):
         if required:
             raise _Unreadable()
         return {}
-    except OSError:
+    try:
+        raw = safe_read(path, _owner_uid(), MAX_JSON_BYTES)
+    except Refused:
+        log_refusal(ctx)
         raise _Unreadable()
     if len(raw) > MAX_JSON_BYTES:
         raise _Unreadable()
@@ -75,25 +100,21 @@ def _read_json(path, required):
         raise _Unreadable()
 
 
-def _read_tail_lines(path):
-    """Return the last lines of the Runs_Log, [] if absent. Raise _Unreadable on a read error."""
-    try:
-        with open(path, "rb") as handle:
-            size = handle.seek(0, os.SEEK_END)
-            start = max(0, size - MAX_TAIL_BYTES)
-            handle.seek(start)
-            raw = handle.read(MAX_TAIL_BYTES)
-    except FileNotFoundError:
+def _read_tail_lines(ctx, path):
+    """Return the last lines of the Runs_Log, [] if absent. Raise _Unreadable on a refused read."""
+    if not os.path.lexists(path):
         return []
-    except OSError:
+    try:
+        raw, cut = safe_read_tail(path, _owner_uid(), MAX_TAIL_BYTES)
+    except Refused:
+        log_refusal(ctx)
         raise _Unreadable()
     lines = raw.decode("utf-8", errors="replace").split("\n")
-    if start > 0:
+    if cut:
         # The first line of a cut read is probably partial.
         lines = lines[1:]
     lines = [line for line in lines if line.strip()]
     return lines[-MAX_LINES:]
-
 
 def _job_field(job, name):
     if hasattr(job, name):
@@ -160,29 +181,23 @@ def choose_key(flags, source_keys, ledger, keys_today, day):
     return min(candidates)[1] if candidates else None
 
 
-def _write_ledger(ctx, ledger):
-    target = _path(ctx, LEDGER_FILE)
-    temp = target + ".tmp"
-    with open(temp, "w", encoding="utf-8") as handle:
-        json.dump(ledger, handle)
-    os.replace(temp, target)
+def _write_ledger(ledger):
+    safe_write(state.STATE_FOLDER, LEDGER_FILE, json.dumps(ledger).encode("utf-8"))
 
 
-def _append_run(ctx, now_text, key):
+def _append_run(now_text, key):
     line = json.dumps(
         {"at": now_text, "key": key, "kind": "fix", "by": "app"},
         separators=(",", ":"),
     )
-    with open(_path(ctx, RUNS_FILE), "a", encoding="utf-8") as handle:
-        handle.write(line + "\n")
-
+    safe_append(_state_path(RUNS_FILE), (line + "\n").encode("utf-8"))
 
 def _read_inputs(ctx, memory):
     """Return (flags, source_keys, working_ledger, file_ledger) or None to stay idle."""
     try:
-        flags = _read_json(_path(ctx, FLAGS_FILE), True)
-        sources = _read_json(_path(ctx, SOURCES_FILE), True)
-        file_ledger = _read_json(_path(ctx, LEDGER_FILE), False)
+        flags = _read_json(ctx, _data_path(ctx, FLAGS_FILE), True)
+        sources = _read_json(ctx, SOURCES_LIST_PATH, True)
+        file_ledger = _read_json(ctx, _state_path(LEDGER_FILE), False)
     except _Unreadable:
         return None
     if not isinstance(flags, dict) or not isinstance(sources, dict):
@@ -200,19 +215,92 @@ def _read_inputs(ctx, memory):
     return flags, source_keys, {**file_ledger, **memory}
 
 
-def _is_ours(job):
+def _has_our_shape(job):
     return (
         job is not None
-        and _job_field(job, "project_path") == FIX_FOLDER
         and _job_field(job, "agent_id") == AGENT
         and _job_field(job, "approval_mode") == "auto"
         and _job_field(job, "enabled") is False
+        and _job_field(job, "timeout_secs") == TIMEOUT_SECS
+        and _job_field(job, "persistent_session") is False
     )
+
+
+def _is_ours(job):
+    return _has_our_shape(job) and _job_field(job, "project_path") == FIX_FOLDER
+
+
+def _is_ours_before_update(job):
+    # The update that sets the message also sets project_path, so a job that has none yet
+    # can still be ours. A job with any other folder never is.
+    return _has_our_shape(job) and _job_field(job, "project_path") in (None, "", FIX_FOLDER)
+
+
+def _any_running(ctx):
+    """True when any aavi agent job, the App's own or an owner's onboard job, is running."""
+    for job in ctx.cron.list_jobs():
+        name = _job_field(job, "name")
+        if not isinstance(name, str):
+            continue
+        if name in JOB_NAMES or name.rsplit("/", 1)[-1].startswith(ONBOARD_JOB_PREFIX):
+            status = _job_field(job, "last_status")
+            if isinstance(status, str) and status.lower() == "running":
+                return True
+    return False
+
+
+async def _open_pr_listed(session, headers, branch):
+    """Return True when no open PR comes from the branch, False when one does, None on any failure."""
+    params = {"state": "open", "head": GITHUB_OWNER + ":" + branch}
+    async with session.get(PULLS_URL, params=params, headers=headers) as response:
+        if response.status != 200:
+            return None
+        body = await response.text()
+    listing = json.loads(body)
+    if not isinstance(listing, list):
+        return None
+    return len(listing) == 0
+
+
+async def open_pr_check(key):
+    """True when no open PR comes from crew/fix-<key> or crew/onboard-<key>.
+
+    False when one does. None when the check fails for any reason, so the caller stays idle.
+    """
+    try:
+        import aiohttp
+
+        headers = {"Accept": "application/vnd.github+json"}
+        try:
+            token = safe_read(TOKEN_FILE, _owner_uid(), 4096).decode("utf-8").strip()
+        except (Refused, UnicodeDecodeError):
+            token = ""
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        timeout = aiohttp.ClientTimeout(total=30)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            clean = True
+            for prefix in ("onboard", "fix"):
+                found = await _open_pr_listed(session, headers, "crew/%s-%s" % (prefix, key))
+                if found is None:
+                    return None
+                clean = clean and found
+            return clean
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        return None
 
 
 async def run_round(ctx, now, memory):
     now_text = now.astimezone(datetime.timezone.utc).strftime(TIME_FORMAT)
     day = now_text[:10]
+
+    try:
+        state.ensure_state_folder(state.STATE_FOLDER)
+    except Refused:
+        log_refusal(ctx)
+        return "idle"
 
     inputs = _read_inputs(ctx, memory)
     if inputs is None:
@@ -220,7 +308,7 @@ async def run_round(ctx, now, memory):
     flags, source_keys, ledger = inputs
 
     try:
-        lines = _read_tail_lines(_path(ctx, RUNS_FILE))
+        lines = _read_tail_lines(ctx, _state_path(RUNS_FILE))
     except _Unreadable:
         return "idle"
     owner_count, keys_today = summarize_runs(lines, day)
@@ -235,12 +323,22 @@ async def run_round(ctx, now, memory):
     if owner_count + ledger_today >= MAX_PER_DAY:
         return "idle"
 
+    # Every gate is read fresh each Round. Any one failing leaves the Round idle with no side effect.
+    if _any_running(ctx) or state.lock_held(_state_path(LOCK_NAME)):
+        return "idle"
+
     key = choose_key(flags, source_keys, ledger, keys_today, day)
     if key is None:
         return "idle"
 
+    if await open_pr_check(key) is not True:
+        return "idle"
+
     job = find_job(ctx)
     if job is None:
+        return "idle"
+    if not _is_ours_before_update(job):
+        _log(ctx, "job-mismatch")
         return "idle"
     job_id = _job_field(job, "id")
 
@@ -257,11 +355,17 @@ async def run_round(ctx, now, memory):
     entry = {"newHash": flags[key]["newHash"], "startedAt": now_text}
     memory[key] = entry
     try:
-        _write_ledger(ctx, {**ledger, key: entry})
+        _write_ledger({**ledger, key: entry})
+    except Refused:
+        log_refusal(ctx)
+        _log(ctx, "record-failed")
     except OSError:
         _log(ctx, "record-failed")
     try:
-        _append_run(ctx, now_text, key)
+        _append_run(now_text, key)
+    except Refused:
+        log_refusal(ctx)
+        _log(ctx, "record-failed")
     except OSError:
         _log(ctx, "record-failed")
     return "started"
@@ -328,6 +432,10 @@ def _startup_lock():
 async def on_startup(ctx):
     global _task
     async with _startup_lock():
+        try:
+            state.ensure_state_folder(state.STATE_FOLDER)
+        except Refused:
+            log_refusal(ctx)
         try:
             await ensure_job(ctx)
         except Exception:

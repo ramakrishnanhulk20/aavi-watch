@@ -3,9 +3,9 @@ import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { SourceSpec } from '@aavi/sources';
+import { fieldFingerprint, type SourceSpec } from '@aavi/sources';
 import { diffFields, fieldLine, type Field, type FieldListOutcome } from './fields.js';
-import { setFlag } from './flags.js';
+import { countDrop, setCountDropFlag, setFlag, type Counts } from './flags.js';
 import { buildSourcesList, writeSourcesList } from './sourcesList.js';
 
 export interface CensusResult {
@@ -171,9 +171,22 @@ async function writeLine(files: Files, dataDir: string, logPath: string, line: s
   }
 }
 
+const FLAG_SAVE_FAILED = 'flag-save-failed';
+
 interface LastGood {
   hash: string;
   fields: Field[];
+}
+
+// Lines saved before 0.5.0 carry a hash from the old local formula. Hashing the
+// stored fields again with the package function keeps the first run after the
+// upgrade from flagging every source as changed.
+function baselineHash(stored: string, fields: Field[]): string {
+  try {
+    return fieldFingerprint(fields);
+  } catch {
+    return stored;
+  }
 }
 
 // Only lines with a hash count, so a field-list-failed line never moves the
@@ -186,7 +199,7 @@ function lastSuccessful(text: string | null, key: string): LastGood | null {
     try {
       const v = JSON.parse(raw) as { source?: unknown; hash?: unknown; fields?: unknown };
       if (v.source === key && typeof v.hash === 'string' && Array.isArray(v.fields)) {
-        found = { hash: v.hash, fields: v.fields as Field[] };
+        found = { hash: baselineHash(v.hash, v.fields as Field[]), fields: v.fields as Field[] };
       }
     } catch {
       // A damaged line is skipped.
@@ -219,16 +232,43 @@ function censusLine(result: CensusResult): CensusResult {
   return line;
 }
 
+// The newest line of the source that holds counts. A failed line has no counts
+// and is skipped, so a bad day never becomes the baseline.
+export function lastOkCensusLine(text: string | null, key: string): Counts | null {
+  if (text === null) return null;
+  let found: Counts | null = null;
+  for (const raw of text.split('\n')) {
+    if (raw === '') continue;
+    try {
+      const v = JSON.parse(raw) as { source?: unknown; failure?: unknown; counts?: { lead?: unknown; unknown?: unknown } };
+      if (v.source !== key || v.failure !== undefined) continue;
+      const lead = v.counts?.lead;
+      const unknown = v.counts?.unknown;
+      if (typeof lead === 'number' && typeof unknown === 'number') found = { lead, unknown };
+    } catch {
+      // A damaged line is skipped.
+    }
+  }
+  return found;
+}
+
 // Returns true when the key produced a Census_Line.
 async function censusOne(key: string, spec: SourceSpec, deps: Deps, dataDir: string): Promise<boolean> {
   const logPath = join(dataDir, 'census.jsonl');
   let ok = false;
   let summary: string;
   let line: string;
+  let result: CensusResult | null = null;
+  let previous: Counts | null = null;
   try {
-    const result = await deps.census(spec);
+    result = await deps.census(spec);
     summary = formatSummary(result);
     line = JSON.stringify(censusLine(result)) + '\n';
+    try {
+      previous = lastOkCensusLine(await deps.files.read(logPath), key);
+    } catch {
+      previous = null;
+    }
     ok = true;
   } catch (e) {
     // A thrown error that is not a known kind is stored as bad-spec: the
@@ -242,7 +282,26 @@ async function censusOne(key: string, spec: SourceSpec, deps: Deps, dataDir: str
     return false;
   }
   deps.out(summary);
+  if (ok && result !== null) await flagCountDrop(key, previous, result, deps, dataDir);
   return ok;
+}
+
+async function flagCountDrop(
+  key: string,
+  previous: Counts | null,
+  result: CensusResult,
+  deps: Deps,
+  dataDir: string,
+): Promise<void> {
+  const record = countDrop(previous, { lead: result.counts.lead, unknown: result.counts.unknown }, result.takenAt);
+  if (record === null) return;
+  try {
+    await setCountDropFlag(deps.files, join(dataDir, 'flags.json'), key, record);
+  } catch {
+    deps.out(`${key} error: write-failed`);
+    return;
+  }
+  deps.out(`count-drop: ${key}`);
 }
 
 async function fieldsOne(key: string, spec: SourceSpec, deps: Deps, dataDir: string): Promise<void> {
@@ -250,19 +309,28 @@ async function fieldsOne(key: string, spec: SourceSpec, deps: Deps, dataDir: str
   const flagsPath = join(dataDir, 'flags.json');
   const previous = lastSuccessful(await deps.files.read(fieldsPath), key);
   const outcome = await fieldLine(key, spec, deps);
+  // The flag goes first. If the baseline moved before a failed flag save, the
+  // next run would see no change and the change would be lost.
+  let changed = false;
+  if ('hash' in outcome && previous !== null && previous.hash !== outcome.hash) {
+    changed = true;
+    const diff = diffFields(previous.fields, outcome.fields);
+    try {
+      await setFlag(deps.files, flagsPath, key, {
+        since: outcome.takenAt,
+        oldHash: previous.hash,
+        newHash: outcome.hash,
+        ...diff,
+      });
+    } catch {
+      throw new Error(FLAG_SAVE_FAILED);
+    }
+  }
   if (!(await writeLine(deps.files, dataDir, fieldsPath, JSON.stringify(outcome) + '\n'))) {
     deps.out(`${key} error: write-failed`);
     return;
   }
-  if (!('hash' in outcome) || previous === null || previous.hash === outcome.hash) return;
-  const diff = diffFields(previous.fields, outcome.fields);
-  await setFlag(deps.files, flagsPath, key, {
-    since: outcome.takenAt,
-    oldHash: previous.hash,
-    newHash: outcome.hash,
-    ...diff,
-  });
-  deps.out(`field-change: ${key}`);
+  if (changed) deps.out(`field-change: ${key}`);
 }
 
 export async function run(deps: Deps): Promise<number> {
@@ -290,8 +358,13 @@ export async function run(deps: Deps): Promise<number> {
     }
     try {
       await fieldsOne(key, spec, deps, dataDir);
-    } catch {
-      deps.out(`${key} error: unexpected`);
+    } catch (e) {
+      if (e instanceof Error && e.message === FLAG_SAVE_FAILED) {
+        exitCode = 1;
+        deps.out(`${key} error: flag-save-failed`);
+      } else {
+        deps.out(`${key} error: unexpected`);
+      }
     }
   }
   return exitCode;

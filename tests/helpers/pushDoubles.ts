@@ -221,6 +221,9 @@ export interface FakeDbOptions {
   throwWith?: string;
   /** Which statements throw. Default `any`. */
   throwOn?: 'any' | 'insert' | 'select';
+  /** An INSERT holding a row of one of these sources throws a `pg`-style error with this SQLSTATE code. The message holds `failMessage`. */
+  failSources?: Record<string, string>;
+  failMessage?: string;
   /** After an INSERT, forgets the rows it stored for which this returns true. `true` drops all of them. */
   dropAfterInsert?: boolean | ((row: Record<string, unknown>) => boolean);
   /** Changes each stored row on its way out of a SELECT. */
@@ -240,6 +243,7 @@ export interface FakeDb extends FakeDbClient {
 }
 
 const INSERT_RE = /^INSERT INTO (\w+) \(([^)]*)\) VALUES /;
+const LATER_RE = /^SELECT 1 FROM (\w+) WHERE source = \$1 AND day::text = \$2 AND status = 'ok' AND taken_at > \$3 LIMIT 1$/;
 const SELECT_RE = /^SELECT (.+?) FROM (\w+) /s;
 
 function asStored(columns: readonly string[], values: readonly unknown[]): Record<string, unknown> {
@@ -292,6 +296,17 @@ export function fakeDb(options: FakeDbOptions = {}): FakeDb {
       if (insert) {
         mayThrow('insert');
         const columns = insert[2].split(',').map((c) => c.trim());
+        if (options.failSources) {
+          for (let at = 0; at + columns.length <= values.length; at += columns.length) {
+            const state = options.failSources[String(asStored(columns, values.slice(at, at + columns.length)).source)];
+            if (state !== undefined) {
+              const error = new Error(`insert refused ${options.failMessage ?? ''}`) as Error & { code?: string; detail?: string };
+              error.code = state;
+              error.detail = options.failMessage;
+              throw error;
+            }
+          }
+        }
         const t = table(insert[1]);
         let added = 0;
         const addedKeys: string[] = [];
@@ -311,6 +326,17 @@ export function fakeDb(options: FakeDbOptions = {}): FakeDb {
           }
         }
         return { rowCount: added, rows: [] };
+      }
+      const later = LATER_RE.exec(text);
+      if (later) {
+        mayThrow('select');
+        const row = table(later[1]).get(`${String(values[0])}|${String(values[1])}`);
+        const found =
+          row !== undefined &&
+          row.status === 'ok' &&
+          row.taken_at instanceof Date &&
+          row.taken_at.getTime() > Date.parse(String(values[2]));
+        return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
       }
       const select = SELECT_RE.exec(text);
       if (select) {

@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, type BuildOptions } from 'esbuild';
 import { describe, expect, it } from 'vitest';
-import { buildOptions } from '../build-options.mjs';
+import { buildOptions, pushBuildOptions } from '../build-options.mjs';
+import { loadRegistry, writeSourcesFile } from '../scripts/write-sources-list.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const TIMEOUT = 30_000;
@@ -61,6 +62,39 @@ describe('stale-build test', () => {
   );
 });
 
+describe('stale-build test for the push and the sources list', () => {
+  it(
+    'rebuilds to the committed dist/census-push.mjs and dist/sources.json bytes',
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'census-push-stale-'));
+      try {
+        const outfile = join(dir, 'census-push.mjs');
+        await build({ ...(pushBuildOptions as BuildOptions), outfile, write: true });
+        const committed = await readFile(join(root, 'dist', 'census-push.mjs'));
+        expect((await readFile(outfile)).equals(committed)).toBe(true);
+
+        const { registry, buildList } = await loadRegistry(root);
+        const listPath = join(dir, 'sources.json');
+        await writeSourcesFile(listPath, registry, buildList);
+        const committedList = await readFile(join(root, 'dist', 'sources.json'));
+        expect((await readFile(listPath)).equals(committedList)).toBe(true);
+        const parsed = JSON.parse(committedList.toString('utf8')) as { sources: { key: string }[] };
+        expect(parsed.sources.length).toBeGreaterThan(0);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    TIMEOUT,
+  );
+
+  it('keeps dist/census.mjs free of imports other than node: built-ins', async () => {
+    const code = (await readFile(join(root, 'dist', 'census.mjs'))).toString('utf8');
+    const found = specifiers(code);
+    expect(found.length).toBeGreaterThan(0);
+    for (const spec of found) expect(spec.startsWith('node:')).toBe(true);
+  });
+});
+
 describe('build failure', () => {
   it(
     'exits non-zero, names the cause and leaves an existing output unchanged',
@@ -70,6 +104,9 @@ describe('build failure', () => {
         await cp(join(root, 'scripts'), join(dir, 'scripts'), { recursive: true });
         await cp(join(root, 'build-options.mjs'), join(dir, 'build-options.mjs'));
         await cp(join(root, 'package.json'), join(dir, 'package.json'));
+        await cp(join(root, 'package-lock.json'), join(dir, 'package-lock.json'));
+        await mkdir(join(dir, 'vendor'));
+        await cp(join(root, 'vendor', 'aavi-sources-0.11.1.tgz'), join(dir, 'vendor', 'aavi-sources-0.11.1.tgz'));
         await symlink(join(root, 'node_modules'), join(dir, 'node_modules'), 'junction');
         await mkdir(join(dir, 'dist'));
         const known = Buffer.from('// known bytes\nexport {};\n');

@@ -6,12 +6,11 @@ export type FileRefusal =
   | 'symlink'
   | 'not-regular'
   | 'wrong-owner'
-  | 'too-large'
   | 'unreadable';
 
-export type ReadResult = { ok: true; bytes: Buffer } | { ok: false; reason: FileRefusal };
+export type ReadResult = { ok: true; bytes: Buffer; skippedBytes: number } | { ok: false; reason: FileRefusal };
 
-const MAX_FILE_BYTES = 8_388_608;
+export const MAX_FILE_BYTES = 8_388_608;
 
 // The flags are absent on some platforms, so a missing one counts as 0 instead of breaking the OR.
 const FLAGS =
@@ -33,19 +32,16 @@ export async function readInput(path: string, ownerUid: number): Promise<ReadRes
     const info = await handle.stat();
     if (!info.isFile()) return { ok: false, reason: 'not-regular' };
     if (info.uid !== ownerUid) return { ok: false, reason: 'wrong-owner' };
-    if (info.size > MAX_FILE_BYTES) return { ok: false, reason: 'too-large' };
-
-    // One byte past the limit shows that the file grew after the stat.
-    const limit = MAX_FILE_BYTES + 1;
-    const buffer = Buffer.allocUnsafe(limit);
+    // A larger file is read from its tail, by position on this same handle, so the no-follow check still covers the bytes read.
+    const skippedBytes = Math.max(0, info.size - MAX_FILE_BYTES);
+    const buffer = Buffer.allocUnsafe(MAX_FILE_BYTES);
     let length = 0;
-    while (length < limit) {
-      const { bytesRead } = await handle.read(buffer, length, limit - length, null);
+    while (length < MAX_FILE_BYTES) {
+      const { bytesRead } = await handle.read(buffer, length, MAX_FILE_BYTES - length, skippedBytes + length);
       if (bytesRead === 0) break;
       length += bytesRead;
     }
-    if (length > MAX_FILE_BYTES) return { ok: false, reason: 'too-large' };
-    return { ok: true, bytes: buffer.subarray(0, length) };
+    return { ok: true, bytes: buffer.subarray(0, length), skippedBytes };
   } catch {
     return { ok: false, reason: 'unreadable' };
   } finally {

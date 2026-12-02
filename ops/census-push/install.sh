@@ -11,6 +11,20 @@ program="$repo/dist/census-push.mjs"
 app=/home/ubuntu/.kiro/crew/apps/aavi-watch
 data="$app/data"
 
+# An agent can write to a folder it owns. Only a root-owned folder is safe to install from.
+owner=$(stat -c '%U' "$here") || { echo "install: refused, cannot read the folder owner" >&2; exit 1; }
+[ "$owner" = root ] || { echo "install: refused, the folder is not owned by root" >&2; exit 1; }
+
+# -L tests the path itself and does not follow it.
+for path in "$program" "$data" "$data/census.jsonl" "$data/fields.jsonl" \
+  /opt/aavi-census /opt/aavi-census/census-push.mjs /etc/aavi-census \
+  /etc/systemd/system/aavi-census-push.service /etc/systemd/system/aavi-census-push.timer; do
+  if [ -L "$path" ]; then
+    echo "install: refused, a link is in the way" >&2
+    exit 1
+  fi
+done
+
 if [ ! -f "$program" ]; then
   echo "install: refused, dist/census-push.mjs is missing" >&2
   exit 1
@@ -38,15 +52,14 @@ for dir in /home/ubuntu /home/ubuntu/.kiro /home/ubuntu/.kiro/crew /home/ubuntu/
 done
 
 echo "install: data access"
-setfacl -m u:aavi-census:rx "$data"
-setfacl -d -m u:aavi-census:rx "$data"
+setfacl -m u:aavi-census:x "$data"
 
 echo "install: file access"
 for name in census.jsonl fields.jsonl; do
   if [ -f "$data/$name" ]; then
     setfacl -m u:aavi-census:r "$data/$name"
   else
-    echo "install: skip $name (not there yet, the default ACL covers it)"
+    echo "install: skip $name (not there yet, run install again once it exists)"
   fi
 done
 

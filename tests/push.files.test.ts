@@ -55,7 +55,7 @@ describe('push input files', () => {
   it('reads a good file and exits 0', async () => {
     const r = await run({ census: jsonl([good()]), fields: jsonl([goodFields()]) });
     expect(r.code).toBe(0);
-    expect(censusSummary(r.out)).toBe('census.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0');
+    expect(censusSummary(r.out)).toBe('census.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0 skipped 0');
     expect(fieldsSummary(r.out)).toContain('inserted 1');
   });
 
@@ -86,14 +86,17 @@ describe('push input files', () => {
     expect(r.code).toBe(0);
   });
 
-  it('refuses a file of 8,388,609 bytes', async () => {
+  it('reads the tail of a file of 8,388,609 bytes and reports one skipped byte', async () => {
     const line = padToBytes(good(), 65_535);
     const body = jsonl(Array.from({ length: LIMIT / 65_536 }, () => line)) + '\n';
     expect(Buffer.byteLength(body)).toBe(LIMIT + 1);
     const r = await run({ census: body, fields: jsonl([goodFields()]) });
-    expect(r.out).toContain('census.jsonl refused too-large');
+    expect(r.out).not.toContain('census.jsonl refused too-large');
+    expect(censusSummary(r.out)).toBe(
+      `census.jsonl lines ${LIMIT / 65_536 - 1} refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0 skipped 1`,
+    );
     expect(fieldsSummary(r.out)).toContain('inserted 1');
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(0);
   });
 
   it('parses a line of exactly 65,536 bytes', async () => {
@@ -118,7 +121,7 @@ describe('push input files', () => {
     const first = censusLine({ takenAt: stampAt(0) });
     const last = censusLine({ takenAt: stampAt(1) });
     const r = await run({ census: jsonl([first, last], false) });
-    expect(censusSummary(r.out)).toBe('census.jsonl lines 1 refused 0 pending 1 inserted 1 existing 0 differs 0 capped 0');
+    expect(censusSummary(r.out)).toBe('census.jsonl lines 1 refused 0 pending 1 inserted 1 existing 0 differs 0 capped 0 skipped 0');
     const sent = r.db.inserts()[0].values;
     expect(sent).toContain(stampAt(0).slice(0, 10));
     expect(sent).not.toContain(stampAt(1).slice(0, 10));
@@ -126,7 +129,7 @@ describe('push input files', () => {
 
   it('sends nothing when the only line has no newline', async () => {
     const r = await run({ census: jsonl([good()], false) });
-    expect(censusSummary(r.out)).toBe('census.jsonl lines 0 refused 0 pending 1 inserted 0 existing 0 differs 0 capped 0');
+    expect(censusSummary(r.out)).toBe('census.jsonl lines 0 refused 0 pending 1 inserted 0 existing 0 differs 0 capped 0 skipped 0');
     expect(r.db.inserts()).toHaveLength(0);
   });
 

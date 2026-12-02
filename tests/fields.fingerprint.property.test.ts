@@ -2,6 +2,7 @@
 // Does not cover flags, the run loop, or any network call.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { fieldFingerprint } from '@aavi/sources';
 import { diffFields, fieldLine, fingerprint } from '../src/fields.js';
 import type { Field, FieldDeps } from '../src/fields.js';
 import { makeFieldListDouble } from './helpers/doubles.js';
@@ -19,6 +20,45 @@ const genFields = fc.uniqueArray(genField, { selector: (f) => f.name, maxLength:
 const genShuffled = genFields.chain((fields) =>
   fc.tuple(fc.constant(fields), fc.shuffledSubarray(fields, { minLength: fields.length, maxLength: fields.length })),
 );
+
+describe('fingerprint (Property 9)', () => {
+  const genCoded = fc.uniqueArray(
+    fc.record({
+      name: fc.string({ minLength: 1, maxLength: 12 }),
+      type: fc.constantFrom('esriFieldTypeString', 'esriFieldTypeInteger'),
+      codes: fc.option(fc.array(fc.string({ maxLength: 6 }), { maxLength: 4 }), { nil: undefined }),
+    }),
+    { selector: (f) => f.name, maxLength: 8 },
+  );
+
+  // **Validates: Requirements 5.3, 5.5**
+  it('equals fieldFingerprint from @aavi/sources for any field list, coded values included', () => {
+    fc.assert(
+      fc.property(genCoded, (fields) => {
+        expect(fingerprint(fields)).toBe(fieldFingerprint(fields));
+      }),
+      RUNS,
+    );
+  });
+
+  // **Validates: Requirements 5.3, 5.5**
+  it('stores a field line whose hash is the package fingerprint of the stored fields', async () => {
+    await fc.assert(
+      fc.asyncProperty(genCoded, async (fields) => {
+        const line = await fieldLine('k', {}, { queryFieldList: async () => ({ kind: 'fields', fields }) });
+        expect('hash' in line && line.hash).toBe(fieldFingerprint(fields));
+      }),
+      RUNS,
+    );
+  });
+
+  // **Validates: Requirements 5.5**
+  it('changes when only the coded values change', () => {
+    const a = [{ name: 'f', type: 'string', codes: ['1', '2'] }];
+    const b = [{ name: 'f', type: 'string', codes: ['1', '3'] }];
+    expect(fingerprint(a)).not.toBe(fingerprint(b));
+  });
+});
 
 describe('fingerprint (Property 2)', () => {
   // **Validates: Requirements 3.1, 3.3**

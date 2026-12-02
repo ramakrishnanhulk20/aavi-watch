@@ -124,14 +124,15 @@ class Draw:
             row = {"at": iso(day_number(day), second), "kind": "fix"}
             if rng.random() < 0.7:
                 row["key"] = rng.choice(VALID_KEYS)
-            path = os.path.join(str(self.ctx.data_dir), "onboard-runs.jsonl")
+            path = os.path.join(fakes.state_dir(self.ctx), "onboard-runs.jsonl")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(row, separators=(",", ":")) + "\n")
             self.owner_by_day[day] = self.owner_by_day.get(day, 0) + 1
 
     def eligible_now(self, day):
         """Independent of autofix.choose_key: the keys a Round may start right now."""
-        ledger_path = os.path.join(str(self.ctx.data_dir), "autofix.json")
+        ledger_path = os.path.join(fakes.state_dir(self.ctx), "autofix.json")
         ledger = fakes.read_json(self.ctx, "autofix.json") if os.path.exists(ledger_path) else {}
         keys_today = set()
         for line in fakes.read_runs(self.ctx):
@@ -202,6 +203,7 @@ class PropertyCase(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, True)
+        self.addCleanup(fakes.restore_paths)
 
     def each_draw(self, base, flaky, check):
         for index in range(DRAWS):

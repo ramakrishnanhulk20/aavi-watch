@@ -149,7 +149,29 @@ It reads two files in the data folder: `census.jsonl` and `fields.jsonl`. It ope
 
 ### What it can and cannot reach
 
-It can add rows to the two census tables with `INSERT ... ON CONFLICT (source, day) DO NOTHING`, and it can read them back with `SELECT`. It never updates or deletes a row. If a stored row differs from the file, it prints `differs <source> <day>` and leaves the stored row alone. Its output holds counts, source keys and days only. It prints no address, no file line and no part of the connection string.
+The user `aavi-census` has read access on `census.jsonl` and `fields.jsonl` only. The install script grants it nothing else in the data folder, and it sets no default access rule on that folder, so a new file there stays closed to `aavi-census`.
+
+It can add rows to the two census tables with `INSERT ... ON CONFLICT (source, day) DO NOTHING`, and it can read them back with `SELECT`. It never updates or deletes a row. Its output holds counts, source keys and days only. It prints no address, no file line and no part of the connection string.
+
+#### Differing rows and the later-ok marker
+
+If a stored row differs from the file, it prints `differs <source> <day>` and leaves the stored row alone. When the file also holds a later row for that source and day with status ok, the line ends with `later-ok`: `differs <source> <day> later-ok`. The marker means a later run succeeded, so the difference is probably an older failed line. The line holds the source key, the day and the marker, and nothing else.
+
+#### Large files and the 8 MB tail window
+
+The push reads at most the last 8 MB (8,388,608 bytes) of each file. A larger file is not refused. The push skips the older part, drops the partial line at the cut, and reads the complete lines after it. The summary line shows how many bytes it skipped for each file as `skipped <n>`. A `skipped` figure above 0 means older rows were not read in that run. The summary line stays within 200 characters, which is all Crew keeps.
+
+#### When one source is refused
+
+One bad source does not stop the others. The push inserts rows for each source on its own. If the database refuses a source, the push still inserts the rest, lists the refused source in the summary as `refused-sources <source>=<reason>`, and exits with code 1. The reason is one of three fixed codes:
+
+| Code | Meaning |
+| --- | --- |
+| `unknown-source` | The source key has no row in the `sources` table. |
+| `constraint` | The database rejected a row for that source because of a rule on the table. |
+| `db-error` | Any other database failure for that source. |
+
+The reason never carries any part of the database's own error message.
 
 ### Install
 
@@ -159,7 +181,7 @@ Run as root, from the root of this repository.
 2. Run `ops/census-push/install.sh`.
 3. Run `systemctl start aavi-census-push.service` once, so you can check the first run before the timer fires.
 
-The script refuses to run unless you are root. It does not read `db.url` and does not print it.
+The script refuses to run unless you are root. It also refuses to run if its own folder is not owned by root, because an agent can write to a folder it owns. It refuses to run if a link sits at any path it touches: the program, the data files, `/opt/aavi-census`, `/etc/aavi-census` or the unit files. Each refusal prints one short line with no path. The script does not read `db.url` and does not print it.
 
 ### Check a run
 

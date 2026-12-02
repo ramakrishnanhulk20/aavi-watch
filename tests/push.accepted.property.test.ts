@@ -71,8 +71,10 @@ describe('push accepted rows only', () => {
         ];
         for (const { def, file, parse } of cases) {
           const o = oracle(file, parse as (line: string) => unknown);
-          const insert = r.db.inserts().find((q) => q.text.startsWith(`INSERT INTO ${def.name} `));
-          const rows = insert ? sent(insert.values, def.columns.length) : [];
+          const rows = r.db
+            .inserts()
+            .filter((q) => q.text.startsWith(`INSERT INTO ${def.name} `))
+            .flatMap((q) => sent(q.values, def.columns.length));
           const keyIndex = [def.columns.indexOf('source'), def.columns.indexOf('day')];
           const keys = rows.map((t) => {
             const v = JSON.parse(t) as unknown[];

@@ -56,7 +56,7 @@ describe('C16: a bad line never stops the run', () => {
     });
     expect(r.code).toBe(0);
     expect(summary(r.out, 'census.jsonl')).toMatch(/^census\.jsonl lines 3 refused bad-count=1 pending 0 inserted 2 /);
-    const keys = r.db.inserts()[0].values.filter((v) => v === A || v === B);
+    const keys = r.db.inserts().flatMap((q) => q.values).filter((v) => v === A || v === B);
     expect([...keys].sort()).toEqual([A, B].sort());
   });
 
@@ -154,10 +154,10 @@ describe('C46: the input is read with least trust', () => {
     expect(r.code).toBe(1);
   });
 
-  it('refuses a file over 8,388,608 bytes', async () => {
+  it('reads the tail of a file over 8,388,608 bytes and does not refuse it', async () => {
     const r = await runPosix({ census: Buffer.alloc(8_388_609, 0x61), fields: '' });
-    expect(r.out).toContain('census.jsonl refused too-large');
-    expect(r.code).toBe(1);
+    expect(r.out).not.toContain('census.jsonl refused too-large');
+    expect(summary(r.out, 'census.jsonl')).toMatch(/ skipped 1$/);
   });
 
   it('refuses a line over 65,536 bytes and still inserts the next one', async () => {

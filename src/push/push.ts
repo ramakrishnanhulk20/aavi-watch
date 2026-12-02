@@ -9,8 +9,8 @@ import type { FailKind, TableStats } from './report.js';
 import { CENSUS, FIELDS } from './rows.js';
 import type { TableSpec } from './rows.js';
 import { readInput } from './safeFile.js';
-import { insertRows, readBack, rowKey, sameRow } from './store.js';
-import type { DbClient } from './store.js';
+import { insertRows, laterSuccessExists, readBack, reasonCodeOf, rowKey, sameRow } from './store.js';
+import type { DbClient, RefusedSource } from './store.js';
 
 export interface PushDeps {
   argv: readonly string[];
@@ -42,8 +42,8 @@ async function prepare<R>(
     out(fileRefusedLine(spec.file, input.reason));
     return null;
   }
-  const stats: TableStats = { lines: 0, refused: {}, pending: 0, inserted: 0, existing: 0, differs: 0, capped: 0 };
-  const split = splitLines(input.bytes);
+  const stats: TableStats = { lines: 0, refused: {}, pending: 0, inserted: 0, existing: 0, differs: 0, capped: 0, skippedBytes: input.skippedBytes };
+  const split = splitLines(input.bytes, input.skippedBytes);
   stats.pending = split.pending;
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   const accepted: string[] = [];
@@ -69,32 +69,53 @@ async function prepare<R>(
   return { spec, stats, rows: kept };
 }
 
-// Returns true when the database steps finished. Any error becomes a fail line with no error text.
-async function store<R>(db: DbClient, p: Prepared<R>, out: (line: string) => void): Promise<boolean> {
-  const { spec, stats, rows } = p;
-  if (rows.length === 0) return true;
-  try {
-    stats.inserted = await insertRows(db, spec, rows);
-    stats.existing = Math.max(0, rows.length - stats.inserted);
-    const stored = await readBack(db, spec, rows);
-    let missing = false;
-    for (const row of rows) {
-      const key = spec.keyOf(row);
-      const found = stored.get(rowKey(key));
-      if (found === undefined) {
-        missing = true;
-      } else if (!sameRow(spec, row, found)) {
-        stats.differs += 1;
-        const line = differsLine(key.source, key.day);
-        if (line !== null) out(line);
-      }
-    }
-    if (missing) throw new Error('missing');
-    return true;
-  } catch {
-    out(failLine('db-error', spec.file));
-    return false;
+function groupBySource<R>(spec: TableSpec<R>, rows: R[]): Map<string, R[]> {
+  const groups = new Map<string, R[]>();
+  for (const row of rows) {
+    const source = spec.keyOf(row).source;
+    const group = groups.get(source);
+    if (group) group.push(row);
+    else groups.set(source, [row]);
   }
+  return groups;
+}
+
+// One insert per source, each in its own try/catch, so a source the Store refuses cannot stop
+// the others. Returns the refused sources. Their reason is a fixed code, never the error text.
+async function store<R>(db: DbClient, p: Prepared<R>, out: (line: string) => void): Promise<RefusedSource[]> {
+  const { spec, stats, rows } = p;
+  const refused: RefusedSource[] = [];
+  for (const [source, sourceRows] of groupBySource(spec, rows)) {
+    try {
+      const inserted = await insertRows(db, spec, sourceRows);
+      stats.inserted += inserted;
+      stats.existing += Math.max(0, sourceRows.length - inserted);
+      const stored = await readBack(db, spec, sourceRows);
+      let missing = false;
+      for (const row of sourceRows) {
+        const key = spec.keyOf(row);
+        const found = stored.get(rowKey(key));
+        if (found === undefined) {
+          missing = true;
+        } else if (!sameRow(spec, row, found)) {
+          stats.differs += 1;
+          const takenAt = (row as { takenAt?: unknown }).takenAt;
+          const later =
+            typeof takenAt === 'string' && (await laterSuccessExists(db, spec, key, takenAt));
+          const line = differsLine(key.source, key.day, later);
+          if (line !== null) out(line);
+        }
+      }
+      if (missing) throw new Error('missing');
+    } catch (error) {
+      refused.push({ source, reason: reasonCodeOf(error) });
+    }
+  }
+  if (refused.length > 0) {
+    stats.refusedSources = Object.fromEntries(refused.map((r) => [r.source, r.reason]));
+    out(failLine('db-error', spec.file));
+  }
+  return refused;
 }
 
 export async function runPush(deps: PushDeps): Promise<number> {
@@ -137,7 +158,7 @@ export async function runPush(deps: PushDeps): Promise<number> {
     }
     try {
       for (const table of tables) {
-        if (!(await store(db, table, out))) code = 1;
+        if ((await store(db, table, out)).length > 0) code = 1;
         out(summaryLine(table.spec.file, table.stats));
       }
     } finally {

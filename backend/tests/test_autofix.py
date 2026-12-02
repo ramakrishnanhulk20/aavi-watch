@@ -16,6 +16,8 @@ from backend.tests.autofix_fakes import (
     make_ctx,
     read_json,
     read_runs,
+    restore_paths,
+    state_dir,
     write_flags,
     write_ledger,
     write_runs,
@@ -36,6 +38,7 @@ class AutofixCase(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(restore_paths)
         self.clock = FakeClock(NOW)
         self.sleep = FakeSleep()
         for name, value in (("CLOCK", self.clock), ("SLEEP", self.sleep)):
@@ -185,7 +188,7 @@ class SelectionTests(AutofixCase):
                 change(ctx)
                 self.assertEqual(await self.rounds(ctx, 1), ["idle"])
                 self.assertEqual(ctx.cron.run_calls, [])
-                self.assertFalse(os.path.exists(os.path.join(self.tmp, "autofix.json")))
+                self.assertFalse(os.path.exists(os.path.join(state_dir(ctx), "autofix.json")))
                 self.assertEqual(read_runs(ctx), [])
                 self.assertEqual(self.memory, {})
                 self.assertEqual(ctx.logger.messages, [("job-mismatch",)])
@@ -255,7 +258,7 @@ class SelectionTests(AutofixCase):
         ctx = self.ctx(jobs=[fix_job()], run_script=[False])
         self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z")})
         self.assertEqual(await self.rounds(ctx, 1), ["retry"])
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, "autofix.json")))
+        self.assertFalse(os.path.exists(os.path.join(state_dir(ctx), "autofix.json")))
         self.assertEqual(read_runs(ctx), [])
         self.assertEqual(self.memory, {})
         self.assertEqual(await self.rounds(ctx, 1), ["started"])
@@ -267,17 +270,24 @@ class SelectionTests(AutofixCase):
             os.remove(os.path.join(self.tmp, "flags.json"))
 
         def break_sources_missing(ctx):
-            os.remove(os.path.join(self.tmp, "sources.json"))
+            os.remove(autofix.SOURCES_LIST_PATH)
 
         def raw(name, text):
             def apply(ctx):
-                with open(os.path.join(self.tmp, name), "w", encoding="utf-8") as handle:
+                if name == "sources.json":
+                    target = autofix.SOURCES_LIST_PATH
+                elif name == "autofix.json":
+                    target = os.path.join(state_dir(ctx), name)
+                else:
+                    target = os.path.join(self.tmp, name)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "w", encoding="utf-8") as handle:
                     handle.write(text)
 
             return apply
 
         def runs_unreadable(ctx):
-            os.mkdir(os.path.join(self.tmp, "onboard-runs.jsonl"))
+            os.makedirs(os.path.join(state_dir(ctx), "onboard-runs.jsonl"))
 
         def no_job(ctx):
             ctx.cron.jobs.clear()

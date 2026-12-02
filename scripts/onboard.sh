@@ -12,7 +12,9 @@ export LC_ALL
 CLONE=/home/ubuntu/aavi-onboard
 TOKEN_FILE=/run/aavi-bot/token
 DATA_DIR="$HOME/.kiro/crew/apps/aavi-watch/data"
-RUNS_FILE="$DATA_DIR/onboard-runs.jsonl"
+STATE_DIR=/home/ubuntu/.aavi-watch-state
+LOCK_FILE="$STATE_DIR/fix.lock"
+RUNS_FILE="$STATE_DIR/onboard-runs.jsonl"
 REPO=ramakrishnanhulk20/aavi
 MAX_PER_DAY=3
 
@@ -24,6 +26,20 @@ usage() {
 refuse() {
   echo "onboard: refused $1" >&2
   exit 1
+}
+
+# The state folder sits where an agent cannot write, but the check is cheap.
+# -L tests the path itself and never follows it. The line holds the fixed word
+# only, so it never shows a path or a link target.
+refuse_links() {
+  if [ -L "$STATE_DIR" ] || [ -L "$RUNS_FILE" ]; then
+    echo "onboard: refused" >&2
+    exit 1
+  fi
+  if [ -e "$RUNS_FILE" ] && [ ! -f "$RUNS_FILE" ]; then
+    echo "onboard: refused" >&2
+    exit 1
+  fi
 }
 
 # 1. Parse the form.
@@ -65,6 +81,31 @@ if [ "$kind" = onboard ]; then
   [ "${#url}" -le 2000 ] || refuse bad-url
 fi
 
+# A FIX run takes the lock before it looks at GitHub, so the Gateway and this
+# script never start two agent sessions at once. noclobber makes the create
+# atomic (O_EXCL), and it also fails on a link planted at the lock path. The
+# trap frees the lock on every exit, including each refusal below. A lock that
+# this script did not take is never removed.
+holding=0
+release_lock() {
+  if [ "$holding" -eq 1 ]; then
+    rm -f "$LOCK_FILE"
+    holding=0
+  fi
+}
+if [ "$kind" = fix ]; then
+  refuse_links
+  mkdir -p "$STATE_DIR" || refuse record-failed
+  chmod 700 "$STATE_DIR" 2>/dev/null
+  refuse_links
+  trap release_lock EXIT
+  if ! ( set -C; : > "$LOCK_FILE" ) 2>/dev/null; then
+    trap - EXIT
+    refuse lock-held
+  fi
+  holding=1
+fi
+
 # 3. Open pull request for this key, from either branch form.
 for prefix in onboard fix; do
   [ -r "$TOKEN_FILE" ] || refuse github-unreachable
@@ -87,6 +128,7 @@ done
 # 4. Runs started today (UTC).
 today=$(date -u +%Y-%m-%d)
 count=0
+refuse_links
 if [ -f "$RUNS_FILE" ]; then
   count=$(grep -c "\"at\":\"$today" "$RUNS_FILE")
 fi
@@ -96,7 +138,10 @@ fi
 git -C "$CLONE" fetch origin main >/dev/null 2>&1 || refuse fetch-failed
 
 # 6. Record this attempt before starting the job.
-mkdir -p "$DATA_DIR" || refuse record-failed
+refuse_links
+mkdir -p "$STATE_DIR" || refuse record-failed
+chmod 700 "$STATE_DIR" 2>/dev/null
+refuse_links
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 printf '{"at":"%s","key":"%s","kind":"%s"}\n' "$now" "$key" "$kind" >> "$RUNS_FILE" || refuse record-failed
 

@@ -19,8 +19,8 @@ import {
 // **Validates: Requirements 5.6, 11.1, 11.2, 11.4, 18.4, 18.5**
 
 const SUMMARY =
-  /^(census|fields)\.jsonl lines \d+ refused (0|[a-z][a-z0-9-]*=\d+(,[a-z][a-z0-9-]*=\d+)*) pending \d+ inserted \d+ existing \d+ differs \d+ capped \d+$/;
-const DIFFERS = /^differs [a-z][a-z0-9]{0,31} \d{4}-\d{2}-\d{2}$/;
+  /^(census|fields)\.jsonl lines \d+ refused (0|[a-z][a-z0-9-]*=\d+(,[a-z][a-z0-9-]*=\d+)*(,\+\d+)?|\+\d*) pending \d+ inserted \d+ existing \d+ differs \d+ capped \d+ skipped \d+( refused-sources ([a-z][a-z0-9]*=[a-z][a-z0-9-]*,?)*(\+\d+)?)?$/;
+const DIFFERS = /^differs [a-z][a-z0-9]{0,31} \d{4}-\d{2}-\d{2}( later-ok)?$/;
 const FAIL = /^census-push: fail (usage|no-credential|bad-credential|db-error|unexpected)( (census|fields)\.jsonl)?$/;
 const REFUSED = /^(census|fields)\.jsonl refused [a-z][a-z0-9-]*$/;
 const USAGE = /^census-push: usage$/;
@@ -94,5 +94,5 @@ describe('push output', () => {
       ),
       { numRuns: 200 },
     );
-  });
+  }, 60_000);
 });

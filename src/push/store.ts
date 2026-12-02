@@ -7,6 +7,24 @@ export interface DbClient {
   end(): Promise<void>;
 }
 
+export const REFUSAL_REASONS = ['unknown-source', 'constraint', 'db-error'] as const;
+export type RefusalReason = (typeof REFUSAL_REASONS)[number];
+
+export interface RefusedSource {
+  source: string;
+  reason: RefusalReason;
+}
+
+// Reads only the SQLSTATE code of the error, never its message. 23503 is a foreign key
+// violation, which is what a city missing from the sources table causes.
+export function reasonCodeOf(error: unknown): RefusalReason {
+  const state = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  if (typeof state !== 'string') return 'db-error';
+  if (state === '23503') return 'unknown-source';
+  if (state.startsWith('23')) return 'constraint';
+  return 'db-error';
+}
+
 export function rowKey(key: { source: string; day: string }): string {
   return `${key.source}|${key.day}`;
 }
@@ -50,6 +68,21 @@ export async function readBack<R>(db: DbClient, spec: TableSpec<R>, rows: R[]): 
     stored.set(rowKey(spec.keyOf(row)), row);
   }
   return stored;
+}
+
+// Read only, and only asked for a row that already differs. The table holds one row per source
+// and day, so this is true when the stored row is a success taken after the file row.
+export async function laterSuccessExists<R>(
+  db: DbClient,
+  spec: TableSpec<R>,
+  key: { source: string; day: string },
+  afterTakenAt: string,
+): Promise<boolean> {
+  const text =
+    `SELECT 1 FROM ${spec.def.name} ` +
+    "WHERE source = $1 AND day::text = $2 AND status = 'ok' AND taken_at > $3 LIMIT 1";
+  const result = await db.query(text, [key.source, key.day, afterTakenAt]);
+  return result.rows.length > 0;
 }
 
 function normal(values: unknown[]): unknown[] {

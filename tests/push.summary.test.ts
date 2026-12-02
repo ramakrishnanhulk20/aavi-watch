@@ -6,7 +6,7 @@ import { summaryLine } from '../src/push/report.js';
 import { SOURCE_KEYS, censusLine, fieldsLine, jsonl, lastUsableDayOffset, stampAt } from './helpers/pushDoubles.js';
 import { runPosix } from './helpers/pushGen.js';
 
-const SUMMARY = /^(census|fields)\.jsonl lines \d+ refused (0|[a-z][a-z0-9-]*=\d+(,[a-z][a-z0-9-]*=\d+)*) pending \d+ inserted \d+ existing \d+ differs \d+ capped \d+$/;
+const SUMMARY = /^(census|fields)\.jsonl lines \d+ refused (0|[a-z][a-z0-9-]*=\d+(,[a-z][a-z0-9-]*=\d+)*) pending \d+ inserted \d+ existing \d+ differs \d+ capped \d+ skipped \d+$/;
 const ALLOWED = [SUMMARY, /^differs [a-z][a-z0-9]{0,31} \d{4}-\d{2}-\d{2}$/, /^(census|fields)\.jsonl refused [a-z-]+$/];
 
 const field = (line: string, name: string): number => {
@@ -46,7 +46,7 @@ describe('capped count (Requirements 8.4, 8.5, 11.3, 18.14)', () => {
       if (!keptKeys.has(`${r.source}|${r.day}`)) expect(r.day <= oldestKept).toBe(true);
     }
     expect(capped).toBe(rows.length - kept.length);
-    const line = summaryLine('census.jsonl', { lines: 2_500, refused: {}, pending: 0, inserted: 2_000, existing: 0, differs: 0, capped });
+    const line = summaryLine('census.jsonl', { lines: 2_500, refused: {}, pending: 0, inserted: 2_000, existing: 0, differs: 0, capped, skippedBytes: 0 });
     expect(line).toMatch(SUMMARY);
     expect(field(line, 'capped')).toBe(500);
   });

@@ -110,8 +110,8 @@ describe('Property 3: a flag is written exactly when the fingerprint changes, an
             if (lastHash !== null && lastHash !== hash) {
               const flag = (await readFlags(files, FLAGS_PATH))[KEY];
               expect(flag).toBeDefined();
-              expect(flag?.oldHash).toBe(lastHash);
-              expect(flag?.newHash).toBe(hash);
+              expect((flag as FlagRecord | undefined)?.oldHash).toBe(lastHash);
+              expect((flag as FlagRecord | undefined)?.newHash).toBe(hash);
               expected = flag as FlagRecord;
             }
             lastHash = hash;
@@ -148,6 +148,22 @@ describe('Property 3: a flag is written exactly when the fingerprint changes, an
     expect(await readFlags(files, FLAGS_PATH)).toEqual({});
     script = () => Promise.resolve({ kind: 'fields', fields: POOL[1] as ReadonlyArray<Field> });
     await run(deps);
-    expect((await readFlags(files, FLAGS_PATH))[KEY]?.oldHash).toBe(fingerprint(POOL[0] as ReadonlyArray<Field>));
+    expect(((await readFlags(files, FLAGS_PATH))[KEY] as FlagRecord | undefined)?.oldHash).toBe(fingerprint(POOL[0] as ReadonlyArray<Field>));
+  });
+});
+
+describe('count-drop records in the flags file', () => {
+  it('parses a file that holds a count-drop record and a field-change record', async () => {
+    const store = new Map<string, string>();
+    const files = memoryFiles(store);
+    const drop = { kind: 'count-drop', since: 'T', lead: { previous: 10, current: 5 }, unknown: { previous: 3, current: 3 } };
+    const change = { since: 'T', oldHash: 'a', newHash: 'b', added: [], removed: [], changedTypes: [] };
+    store.set(FLAGS_PATH, JSON.stringify({ a: drop, b: change }));
+    expect(await readFlags(files, FLAGS_PATH)).toEqual({ a: drop, b: change });
+  });
+
+  it('still rejects a record that is neither shape', async () => {
+    const store = new Map<string, string>([[FLAGS_PATH, JSON.stringify({ a: { kind: 'count-drop', since: 'T' } })]]);
+    await expect(readFlags(memoryFiles(store), FLAGS_PATH)).rejects.toThrow('bad-flags');
   });
 });

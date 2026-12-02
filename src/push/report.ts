@@ -9,6 +9,8 @@ export interface TableStats {
   existing: number;
   differs: number;
   capped: number;
+  skippedBytes: number;
+  refusedSources?: Record<string, string>;
 }
 
 const KEY = /^[a-z][a-z0-9]{0,31}$/;
@@ -45,23 +47,60 @@ function refusedList(refused: Record<string, number>): string {
     .join(',');
 }
 
+function refusedSourcePairs(refused: Record<string, string> | undefined): string[] {
+  return Object.entries(refused ?? {})
+    .map(([source, reason]): [string, string] => [KEY.test(source) ? source : 'bad-line', code(reason)])
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([source, reason]) => `${source}=${reason}`);
+}
+
+// Keeps leading items while the joined text fits, then ends with `+N` for the N items left out.
+function fit(items: string[], budget: number): string {
+  const whole = items.join(',');
+  if (whole.length <= budget) return whole;
+  for (let kept = items.length - 1; kept >= 0; kept--) {
+    const text = [...items.slice(0, kept), `+${items.length - kept}`].join(',');
+    if (text.length <= budget) return text;
+  }
+  return '+';
+}
+
+export const MAX_SUMMARY = 200;
+
+// The counts and the skipped figure come first and are never cut. Only the two lists shrink, so the
+// scheduler, which keeps 200 characters, never loses the skipped figure.
 export function summaryLine(file: string, s: TableStats): string {
-  return [
+  const head = [
     fileName(file),
     'lines', count(s.lines),
-    'refused', refusedList(s.refused),
+    'refused',
+  ].join(' ');
+  const tail = [
     'pending', count(s.pending),
     'inserted', count(s.inserted),
     'existing', count(s.existing),
     'differs', count(s.differs),
     'capped', count(s.capped),
+    'skipped', count(s.skippedBytes),
   ].join(' ');
+
+  const refused = refusedList(s.refused).split(',');
+  const sources = refusedSourcePairs(s.refusedSources);
+  const label = ' refused-sources ';
+  const room = MAX_SUMMARY - head.length - 1 - 1 - tail.length;
+
+  if (sources.length === 0) return `${head} ${fit(refused, room)} ${tail}`;
+
+  const refusedText = fit(refused, Math.max(1, Math.floor(room / 2)));
+  const base = `${head} ${refusedText} ${tail}`;
+  const budget = MAX_SUMMARY - base.length - label.length;
+  return budget < 2 ? base : `${base}${label}${fit(sources, budget)}`;
 }
 
 // The caller prints nothing when this returns null.
-export function differsLine(source: string, day: string): string | null {
+export function differsLine(source: string, day: string, laterSuccess = false): string | null {
   if (!KEY.test(source) || !DAY.test(day)) return null;
-  return `differs ${source} ${day}`;
+  return laterSuccess ? `differs ${source} ${day} later-ok` : `differs ${source} ${day}`;
 }
 
 export function fileRefusedLine(file: string, reason: string): string {

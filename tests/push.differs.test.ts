@@ -51,6 +51,30 @@ describe('read-back', () => {
     expect(differsLines(result.out)).toEqual([]);
   });
 
+  it('adds the later-ok marker when the stored row is a success taken after the file row', async () => {
+    const { result } = await twice(
+      censusLine({ source, takenAt: stampAt(0, 9) }),
+      censusLine({ source, takenAt: stampAt(0, 7) }),
+    );
+    expect(differsLines(result.out)).toEqual([`differs ${source} ${day} later-ok`]);
+  });
+
+  it('adds no marker when the stored row is a failure, even if it is later', async () => {
+    const { result } = await twice(
+      censusFailureLine({ source, takenAt: stampAt(0, 9) }),
+      censusLine({ source, takenAt: stampAt(0, 7) }),
+    );
+    expect(differsLines(result.out)).toEqual([`differs ${source} ${day}`]);
+  });
+
+  it('adds no marker when the stored success row is earlier than the file row', async () => {
+    const { result } = await twice(
+      censusLine({ source, takenAt: stampAt(0, 7) }),
+      censusLine({ source, takenAt: stampAt(0, 9) }),
+    );
+    expect(differsLines(result.out)).toEqual([`differs ${source} ${day}`]);
+  });
+
   it('never updates a differing stored row and sends one INSERT and one SELECT per table', async () => {
     const db = fakeDb();
     await runPosix({ census: jsonl([censusLine({ source, takenAt, counts: [1, 2, 3, 4] })]) }, { db });
@@ -67,8 +91,9 @@ describe('read-back', () => {
     expect(differsLines(result.out)).toEqual([`differs ${source} ${day}`]);
     expect(db.stored('census_days').get(`${source}|${day}`)).toEqual(stored);
     expect(sent.filter((q) => q.text.startsWith('INSERT'))).toHaveLength(2);
-    expect(sent.filter((q) => q.text.startsWith('SELECT'))).toHaveLength(2);
-    expect(sent).toHaveLength(4);
+    expect(sent.filter((q) => q.text.startsWith('SELECT'))).toHaveLength(3);
+    expect(sent.filter((q) => q.text.startsWith('SELECT 1 '))).toHaveLength(1);
+    expect(sent).toHaveLength(5);
     expect(sent.some((q) => /UPDATE|DELETE|BEGIN|COMMIT/i.test(q.text))).toBe(false);
   });
 

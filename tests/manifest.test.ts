@@ -20,7 +20,7 @@ describe("app.json manifest", () => {
 
   it("has the specified scalar values", () => {
     expect(m.name).toBe("aavi-watch");
-    expect(m.version).toBe("0.4.0");
+    expect(m.version).toBe("0.5.0");
     expect(m.displayName).toBe("Aavi Watch");
     expect(m.description).toBe(
       "Keeps a dated daily count of every covered city's lead water line records, so a falling unknown count shows up.",
@@ -82,8 +82,16 @@ describe("package.json", () => {
     expect(scripts.test).toBe("tsc --noEmit && vitest run");
   });
 
+  it("carries the same version in app.json, package.json and package-lock.json", () => {
+    const lock = json("package-lock.json") as { version?: string; packages: Record<string, { version?: string }> };
+    const version = json("app.json").version;
+    expect(p.version).toBe(version);
+    expect(lock.version).toBe(version);
+    expect(lock.packages[""].version).toBe(version);
+  });
+
   it("pins @aavi/sources to the vendored tarball", () => {
-    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.10.0.tgz");
+    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.11.1.tgz");
   });
 
   it("uses exact versions for every dependency", () => {

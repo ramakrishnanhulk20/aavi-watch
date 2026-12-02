@@ -1,10 +1,13 @@
 import json
 import os
 import re
+import stat as statmod
 from dataclasses import dataclass
 from typing import Any
 
 from aiohttp import web
+
+from backend.safefile import Refused, log_refusal, safe_read, safe_write
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,10 @@ SOURCES_FILE = "sources.json"
 CENSUS_FILE = "census.jsonl"
 FLAGS_FILE = "flags.json"
 RUNS_DIR = "agent-runs"
+
+# The list the build wrote. A key is valid for clear-flag only if it is here, whatever
+# the run-time list in the data folder says, because the sandbox can write that one.
+BUILD_SOURCES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dist", "sources.json")
 
 # Bounds so a corrupt or huge file cannot hold a request open.
 MAX_TAIL_BYTES = 8 * 1024 * 1024
@@ -53,19 +60,36 @@ def _path(ctx, *parts):
     return os.path.join(str(ctx.data_dir), *parts)
 
 
-def _read_json_file(path):
+def _owner_uid():
+    # Windows has no geteuid and reports every owner as 0.
+    getter = getattr(os, "geteuid", None)
+    return getter() if getter else 0
+
+
+def _read_bytes(ctx, path):
+    # None for a missing file. A link, FIFO, folder or foreign owner is logged as a fixed word and also gives None.
+    if not os.path.lexists(path):
+        return None
     try:
-        if os.path.getsize(path) > MAX_JSON_BYTES:
-            return None
-        with open(path, "r", encoding="utf-8") as handle:
-            return json.load(handle)
-    except (OSError, ValueError):
+        return safe_read(path, _owner_uid())
+    except Refused:
+        log_refusal(ctx)
         return None
 
 
-def _read_sources(ctx):
+def _read_json_file(ctx, path):
+    raw = _read_bytes(ctx, path)
+    if raw is None or len(raw) > MAX_JSON_BYTES:
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def _read_sources(ctx, path=None):
     # None means the list is missing or unusable, which callers treat as "no sources".
-    data = _read_json_file(_path(ctx, SOURCES_FILE))
+    data = _read_json_file(ctx, path if path is not None else _path(ctx, SOURCES_FILE))
     if not isinstance(data, dict) or not isinstance(data.get("sources"), list):
         return None
     entries = []
@@ -85,19 +109,16 @@ def _read_sources(ctx):
 
 
 def _read_flags(ctx):
-    data = _read_json_file(_path(ctx, FLAGS_FILE))
+    data = _read_json_file(ctx, _path(ctx, FLAGS_FILE))
     return data if isinstance(data, dict) else {}
 
 
-def _read_tail_lines(path):
-    try:
-        size = os.path.getsize(path)
-        with open(path, "rb") as handle:
-            start = max(0, size - MAX_TAIL_BYTES)
-            handle.seek(start)
-            raw = handle.read()
-    except OSError:
+def _read_tail_lines(ctx, path):
+    whole = _read_bytes(ctx, path)
+    if whole is None:
         return []
+    start = max(0, len(whole) - MAX_TAIL_BYTES)
+    raw = whole[start:]
     lines = raw.split(b"\n")
     if start > 0:
         # The first piece may be cut mid-line.
@@ -107,7 +128,7 @@ def _read_tail_lines(path):
 
 def _census_lines(ctx):
     parsed = []
-    for raw in _read_tail_lines(_path(ctx, CENSUS_FILE)):
+    for raw in _read_tail_lines(ctx, _path(ctx, CENSUS_FILE)):
         raw = raw.strip()
         if not raw:
             continue
@@ -243,12 +264,16 @@ async def get_flags(request, ctx):
 async def get_runs(request, ctx):
     folder = _path(ctx, RUNS_DIR)
     try:
+        # lstat does not follow, so a link planted at the folder is not listed.
+        if not statmod.S_ISDIR(os.lstat(folder).st_mode):
+            log_refusal(ctx)
+            return _reply({"runs": []})
         names = sorted(n for n in os.listdir(folder) if n.endswith(".json"))
     except OSError:
         return _reply({"runs": []})
     runs = []
     for name in names[-MAX_RUN_FILES:]:
-        data = _read_json_file(os.path.join(folder, name))
+        data = _read_json_file(ctx, os.path.join(folder, name))
         if not isinstance(data, dict):
             continue
         record = {}
@@ -296,11 +321,7 @@ async def post_resume(request, ctx):
 
 
 def _write_flags(ctx, flags):
-    target = _path(ctx, FLAGS_FILE)
-    temp = target + ".tmp"
-    with open(temp, "w", encoding="utf-8") as handle:
-        json.dump(flags, handle)
-    os.replace(temp, target)
+    safe_write(str(ctx.data_dir), FLAGS_FILE, json.dumps(flags).encode("utf-8"))
 
 
 async def post_clear_flag(request, ctx):
@@ -310,7 +331,7 @@ async def post_clear_flag(request, ctx):
     key = body["key"]
     if not isinstance(key, str) or KEY_PATTERN.fullmatch(key) is None:
         return _reject(400, "bad-key")
-    entries = _read_sources(ctx)
+    entries = _read_sources(ctx, BUILD_SOURCES_FILE)
     if entries is None or key not in {entry["key"] for entry in entries}:
         return _reject(404, "unknown-key")
     flags = _read_flags(ctx)
@@ -319,7 +340,8 @@ async def post_clear_flag(request, ctx):
     del flags[key]
     try:
         _write_flags(ctx, flags)
-    except OSError:
+    except Refused:
+        log_refusal(ctx)
         return _reject(500, "write-failed")
     return _reply({"cleared": True})
 

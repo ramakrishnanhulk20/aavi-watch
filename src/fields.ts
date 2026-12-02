@@ -1,8 +1,10 @@
-import { createHash } from 'node:crypto';
+import { fieldFingerprint } from '@aavi/sources';
 
 export interface Field {
   name: string;
   type: string;
+  // Coded values a city publishes for the field. They are part of the fingerprint.
+  codes?: ReadonlyArray<string>;
 }
 
 export type FieldListOutcome =
@@ -39,12 +41,8 @@ function byName(a: Field, b: Field): number {
   return 0;
 }
 
-// Sorted by name first so the order of fields in a source's reply never
-// changes the hash.
-export function fingerprint(fields: ReadonlyArray<Field>): string {
-  const pairs = [...fields].sort(byName).map((f) => ({ name: f.name, type: f.type }));
-  return createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
-}
+// The one fingerprint Aavi uses everywhere. It lives in the package, not here.
+export { fieldFingerprint as fingerprint };
 
 export function diffFields(oldFields: ReadonlyArray<Field>, newFields: ReadonlyArray<Field>): FieldDiff {
   const before = new Map(oldFields.map((f) => [f.name, f.type]));
@@ -71,10 +69,11 @@ export async function fieldLine<S>(
   try {
     const outcome = await deps.queryFieldList(spec);
     if (outcome.kind === 'fields') {
-      // Only name and type are stored. A field object can carry other properties.
-      // Stored in the same code-unit order fingerprint uses, so equal sets give equal lines.
-      const fields = outcome.fields.map((f) => ({ name: f.name, type: f.type })).sort(byName);
-      return { source: key, takenAt, fields, hash: fingerprint(fields) };
+      // Only name, type and coded values are stored. A field object can carry other properties.
+      const fields: Field[] = outcome.fields
+        .map((f) => (f.codes === undefined ? { name: f.name, type: f.type } : { name: f.name, type: f.type, codes: [...f.codes] }))
+        .sort(byName);
+      return { source: key, takenAt, fields, hash: fieldFingerprint(fields) };
     }
   } catch {
     // Any thrown error is the same fixed failure as a failed outcome.

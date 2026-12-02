@@ -1,4 +1,5 @@
-// Covers Property 10: a stored row that differs is reported and never changed.
+// Covers Property 18: the differs line carries the later-ok marker if and only if a stored row with
+// status ok and a later taken_at exists, and a differing row is never changed.
 // Does not cover the example cases or the missing-key error.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -58,8 +59,8 @@ const scenario = fc.record({
   pick: fc.nat(),
 });
 
-describe('differing rows (Property 10)', () => {
-  // **Validates: Requirements 10.2, 10.3, 10.5, 10.6, 18.13**
+describe('differing rows (Property 18)', () => {
+  // **Validates: Requirements 10.1, 10.2, 10.3, 10.4**
   it('reports a differing stored row, prints nothing for an equal one, and never sends anything but INSERT and SELECT', async () => {
     await fc.assert(
       fc.asyncProperty(scenario, async (s) => {
@@ -94,8 +95,14 @@ describe('differing rows (Property 10)', () => {
           { db },
         );
 
+        const storedAt = Date.parse(String(stored[def.columns.indexOf('taken_at')]));
+        const laterOk =
+          stored[def.columns.indexOf('status')] === 'ok' && storedAt > Date.parse(takenAt);
         const reports = r.out.filter((l) => l.startsWith('differs '));
-        expect(reports).toEqual(s.differ ? [`differs ${source} ${day}`] : []);
+        expect(reports).toEqual(s.differ ? [`differs ${source} ${day}${laterOk ? ' later-ok' : ''}`] : []);
+        for (const report of reports) expect(report.split(' ')).toHaveLength(laterOk ? 4 : 3);
+        // The extra read is only asked for when a row differs.
+        expect(db.queries.filter((q) => q.text.startsWith('SELECT 1 ')).length).toBe(s.differ ? 1 : 0);
         expect(r.out.some((l) => /\bdiffers 1\b/.test(l))).toBe(s.differ);
         expect(r.code).toBe(0);
         for (const q of db.queries) expect(/^(INSERT|SELECT) /.test(q.text)).toBe(true);

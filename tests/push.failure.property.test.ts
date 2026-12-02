@@ -94,8 +94,8 @@ describe('Property 4: Failure lines are rows', () => {
           db,
         );
         expect(r.code).toBe(0);
-        expect(r.out).toContain('census.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0');
-        expect(r.out).toContain('fields.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0');
+        expect(r.out).toContain('census.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0 skipped 0');
+        expect(r.out).toContain('fields.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0 skipped 0');
 
         const census = [...db.stored('census_days').values()];
         expect(census).toHaveLength(1);

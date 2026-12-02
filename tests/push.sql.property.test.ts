@@ -60,7 +60,19 @@ describe('push statement shape', () => {
 
         for (const { def, body, parse } of tables) {
           const inserts = r.db.inserts().filter((q) => q.text.startsWith(`INSERT INTO ${def.name} `));
-          expect(inserts.length).toBeLessThanOrEqual(1);
+          const sourceCol = def.columns.indexOf('source');
+          const seen = new Set<string>();
+          for (const q of inserts) {
+            const sourcesInInsert = new Set<string>();
+            for (let at = 0; at < q.values.length; at += def.columns.length) {
+              sourcesInInsert.add(String(q.values[at + sourceCol]));
+            }
+            // One insert carries one source, and a source is inserted once per table.
+            expect(sourcesInInsert.size).toBe(1);
+            const [only] = [...sourcesInInsert];
+            expect(seen.has(only)).toBe(false);
+            seen.add(only);
+          }
           const known = fileTuples(body, parse as (line: string) => unknown);
           for (const q of inserts) {
             const width = def.columns.length;

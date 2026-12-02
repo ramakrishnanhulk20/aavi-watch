@@ -66,7 +66,7 @@ describe('push failure rows', () => {
     });
     expect(r.code).toBe(0);
     expect(summary(r.out, 'census.jsonl')).toBe(
-      'census.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0',
+      'census.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0 skipped 0',
     );
     const rows = rowsOf(r.db.inserts()[0].values, CENSUS_TABLE.columns);
     expect(rows).toHaveLength(1);
@@ -79,7 +79,7 @@ describe('push failure rows', () => {
     const r = await run({ fields: jsonl([fieldFailureLine({ source: A, takenAt: stampAt(0) })]) });
     expect(r.code).toBe(0);
     expect(summary(r.out, 'fields.jsonl')).toBe(
-      'fields.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0',
+      'fields.jsonl lines 1 refused 0 pending 0 inserted 1 existing 0 differs 0 capped 0 skipped 0',
     );
     const rows = rowsOf(r.db.inserts()[0].values, FIELDS_TABLE.columns);
     expect(rows).toHaveLength(1);
