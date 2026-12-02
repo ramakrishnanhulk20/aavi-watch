@@ -1,0 +1,384 @@
+{
+  "pbtResults": {
+    "16. Push: differs report marks a later success": {
+      "status": "passed",
+      "lastRunTimestamp": 1796193454676
+    }
+  },
+  "executionHistory": {
+    "1. Hand-off of the vendored package": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191215550
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191296100
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191949930
+      }
+    ],
+    "2. Safe file primitives and State_Folder constant for the Gateway": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191215634
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191956096
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192154186
+      }
+    ],
+    "3. Build writes the Sources_List to dist/sources.json": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191215704
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191956316
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192154493
+      }
+    ],
+    "4. Version 0.5.0": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191215768
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191956439
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192154573
+      }
+    ],
+    "5. Install script limits": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191215844
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191956942
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192155310
+      }
+    ],
+    "6. Onboard script: link refusal and State_Folder paths": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191215905
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191957349
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192155840
+      }
+    ],
+    "7. Field change is saved before the baseline moves": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191215959
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192156389
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192416282
+      }
+    ],
+    "8. Push reads the tail window of a large file": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216020
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192156916
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192416560
+      }
+    ],
+    "9. Checkpoint: trust boundary primitives, build, version, install, tail window": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216061
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192427300
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192758942
+      }
+    ],
+    "10. Gateway autofix: safe file access, State_Folder, build-time Sources_List": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216107
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192766004
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193330331
+      }
+    ],
+    "11. Gateway routes: safe file access and count-drop flags in the feed": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216151
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192766259
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193330461
+      }
+    ],
+    "12. Count_Drop_Flag": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216195
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192766318
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193330545
+      }
+    ],
+    "13. Push: one bad source never stops the others": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216241
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192767249
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193331000
+      }
+    ],
+    "14. Onboard script: lock file and open pull request check": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216286
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796192767508
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193331807
+      }
+    ],
+    "15. Gateway: one agent session at a time and job-ownership check": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216332
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193335846
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193698420
+      }
+    ],
+    "16. Push: differs report marks a later success": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216382
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193336088
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193699163
+      }
+    ],
+    "17. Checkpoint: Gateway, census job and push behavior": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216427
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796193705172
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194188111
+      }
+    ],
+    "18. Push summary line stays within 200 characters": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216469
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194193972
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194329669
+      }
+    ],
+    "19. Operations README": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216519
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194194232
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194330121
+      }
+    ],
+    "20. Failure output and privacy across the App": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216583
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194334811
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194837396
+      }
+    ],
+    "21. Final rebuild of dist": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216632
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194837672
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194937052
+      }
+    ],
+    "22. Final checkpoint: whole suite": [
+      {
+        "executionId": "12694605-c7ca-4208-bfae-b9ffbeceaf26",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796191216678
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796194937553
+      },
+      {
+        "executionId": "bc7f48b5-8853-4b2b-9646-9189a570a3c0",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796195292922
+      }
+    ]
+  }
+}
