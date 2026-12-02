@@ -91,7 +91,7 @@ describe("package.json", () => {
   });
 
   it("pins @aavi/sources to the vendored tarball", () => {
-    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.11.1.tgz");
+    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.11.2.tgz");
   });
 
   it("uses exact versions for every dependency", () => {

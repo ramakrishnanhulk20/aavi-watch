@@ -25,6 +25,18 @@ describe('ops/README.md census push section', () => {
     expect(section).toContain(phrase);
   });
 
+  it.each([
+    ['grant script name', 'grant-read.sh'],
+    ['pre-step line', 'ExecStartPre=+/opt/aavi-census/grant-read.sh'],
+    ['Crew chmod cause', "Crew's restart runs `chmod` on `~/.kiro/crew`"],
+    ['mask reset to ---', 'resets the ACL mask on the folder to `---`'],
+    ['dropped entry on app update', 'An app update replaces the app folder'],
+    ['entry dropped', 'the entry is dropped'],
+    ['re-applied before every run', 're-applied before every run'],
+  ])('explains the pre-step: %s', (_name, phrase) => {
+    expect(section).toContain(phrase);
+  });
+
   it('no longer claims a default access rule on the data folder', () => {
     expect(section).not.toMatch(/default ACL/i);
   });

@@ -17,7 +17,7 @@ owner=$(stat -c '%U' "$here") || { echo "install: refused, cannot read the folde
 
 # -L tests the path itself and does not follow it.
 for path in "$program" "$data" "$data/census.jsonl" "$data/fields.jsonl" \
-  /opt/aavi-census /opt/aavi-census/census-push.mjs /etc/aavi-census \
+  /opt/aavi-census /opt/aavi-census/census-push.mjs /opt/aavi-census/grant-read.sh /etc/aavi-census \
   /etc/systemd/system/aavi-census-push.service /etc/systemd/system/aavi-census-push.timer; do
   if [ -L "$path" ]; then
     echo "install: refused, a link is in the way" >&2
@@ -27,6 +27,10 @@ done
 
 if [ ! -f "$program" ]; then
   echo "install: refused, dist/census-push.mjs is missing" >&2
+  exit 1
+fi
+if [ ! -f "$here/grant-read.sh" ]; then
+  echo "install: refused, grant-read.sh is missing" >&2
   exit 1
 fi
 for unit in aavi-census-push.service aavi-census-push.timer; do
@@ -45,23 +49,10 @@ install -d -m 0700 -o root -g root /etc/aavi-census
 echo "install: program folder and file"
 install -d -m 0755 -o root -g root /opt/aavi-census
 install -m 0644 -o root -g root "$program" /opt/aavi-census/census-push.mjs
+install -m 0755 -o root -g root "$here/grant-read.sh" /opt/aavi-census/grant-read.sh
 
-echo "install: path access"
-for dir in /home/ubuntu /home/ubuntu/.kiro /home/ubuntu/.kiro/crew /home/ubuntu/.kiro/crew/apps "$app"; do
-  setfacl -m u:aavi-census:x "$dir"
-done
-
-echo "install: data access"
-setfacl -m u:aavi-census:x "$data"
-
-echo "install: file access"
-for name in census.jsonl fields.jsonl; do
-  if [ -f "$data/$name" ]; then
-    setfacl -m u:aavi-census:r "$data/$name"
-  else
-    echo "install: skip $name (not there yet, run install again once it exists)"
-  fi
-done
+echo "install: read access"
+/opt/aavi-census/grant-read.sh
 
 echo "install: units"
 install -m 0644 -o root -g root "$here/aavi-census-push.service" /etc/systemd/system/aavi-census-push.service

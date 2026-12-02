@@ -1639,7 +1639,7 @@ function assertValidSpec(spec) {
 // node_modules/@aavi/sources/dist/package.json
 var package_default = {
   name: "@aavi/sources",
-  version: "0.11.1",
+  version: "0.11.2",
   type: "module",
   engines: {
     node: ">=22"

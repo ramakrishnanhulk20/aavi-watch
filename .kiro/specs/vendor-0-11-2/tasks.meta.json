@@ -1,0 +1,168 @@
+{
+  "pbtResults": {
+    "2.2 Write property test for failed vendor checks": {
+      "status": "passed",
+      "lastRunTimestamp": 1796214155044
+    },
+    "2.3 Write property test for lockfile integrity": {
+      "status": "passed",
+      "lastRunTimestamp": 1796214234424
+    },
+    "4.1 Write property test for old baselines": {
+      "status": "passed",
+      "lastRunTimestamp": 1796214408434
+    }
+  },
+  "executionHistory": {
+    "1. Verify the tarball before any write": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948330
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213960670
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214023416
+      }
+    ],
+    "2.1 Update the Vendor_Config and every test that pins 0.11.1": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948378
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214028868
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214092454
+      }
+    ],
+    "2.2 Write property test for failed vendor checks": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948435
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214099549
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214168076
+      }
+    ],
+    "2.3 Write property test for lockfile integrity": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948474
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214175359
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214258402
+      }
+    ],
+    "3. Repoint, refresh and rebuild": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948509
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214264227
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214358268
+      }
+    ],
+    "4.1 Write property test for old baselines": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948545
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214363652
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214453815
+      }
+    ],
+    "4.2 Change src only if 4.1 fails": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948578
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214461746
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214647305
+      }
+    ],
+    "5. Final checkpoint: run the three commands": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948614
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214732940
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214978887
+      }
+    ],
+    "2. Move the pins to 0.11.2": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214258456
+      }
+    ],
+    "4. Check field baselines against 0.11.2": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214647342
+      }
+    ]
+  }
+}

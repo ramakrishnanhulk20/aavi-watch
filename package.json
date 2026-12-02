@@ -9,7 +9,7 @@
     "test:py": "node scripts/test-py.mjs"
   },
   "dependencies": {
-    "@aavi/sources": "file:vendor/aavi-sources-0.11.1.tgz"
+    "@aavi/sources": "file:vendor/aavi-sources-0.11.2.tgz"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

@@ -106,7 +106,7 @@ describe('build failure', () => {
         await cp(join(root, 'package.json'), join(dir, 'package.json'));
         await cp(join(root, 'package-lock.json'), join(dir, 'package-lock.json'));
         await mkdir(join(dir, 'vendor'));
-        await cp(join(root, 'vendor', 'aavi-sources-0.11.1.tgz'), join(dir, 'vendor', 'aavi-sources-0.11.1.tgz'));
+        await cp(join(root, 'vendor', 'aavi-sources-0.11.2.tgz'), join(dir, 'vendor', 'aavi-sources-0.11.2.tgz'));
         await symlink(join(root, 'node_modules'), join(dir, 'node_modules'), 'junction');
         await mkdir(join(dir, 'dist'));
         const known = Buffer.from('// known bytes\nexport {};\n');

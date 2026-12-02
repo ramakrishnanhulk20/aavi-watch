@@ -12,6 +12,10 @@ const commands = script
   .split(/\r?\n/)
   .filter((l) => !l.trim().startsWith("#"))
   .join("\n");
+const grantCommands = readFileSync(join(realDir, "grant-read.sh"), "utf8")
+  .split(/\r?\n/)
+  .filter((l) => !l.trim().startsWith("#"))
+  .join("\n");
 const isWindows = process.platform === "win32";
 
 describe("install.sh text (Requirements 9.1, 9.2)", () => {
@@ -21,14 +25,19 @@ describe("install.sh text (Requirements 9.1, 9.2)", () => {
   });
 
   it("grants read on the two census files only", () => {
-    const grants = commands.split("\n").filter((l) => /setfacl.*u:aavi-census:r\b/.test(l));
-    expect(grants).toEqual(['    setfacl -m u:aavi-census:r "$data/$name"']);
-    expect(commands).toMatch(/for name in census\.jsonl fields\.jsonl; do/);
+    const grants = grantCommands.split("\n").filter((l) => /setfacl.*u:aavi-census:r\b/.test(l));
+    expect(grants).toHaveLength(1);
+    expect(grants[0]).toContain('"$data/$name"');
+    expect(grantCommands).toMatch(/for name in census\.jsonl fields\.jsonl; do/);
   });
 
   it("gives the data folder traverse access only", () => {
-    expect(commands).toMatch(/setfacl -m u:aavi-census:x "\$data"$/m);
-    expect(commands).not.toMatch(/u:aavi-census:rx? "\$data"/);
+    expect(grantCommands).toMatch(/for dir in [^;]*"\$data"; do\s+setfacl -P -m u:aavi-census:x "\$dir"/);
+    expect(grantCommands).not.toMatch(/u:aavi-census:rx?\s+"\$(data|dir)"/);
+  });
+
+  it("keeps no setfacl line of its own", () => {
+    expect(commands).not.toMatch(/setfacl/);
   });
 });
 

@@ -149,7 +149,18 @@ It reads two files in the data folder: `census.jsonl` and `fields.jsonl`. It ope
 
 ### What it can and cannot reach
 
-The user `aavi-census` has read access on `census.jsonl` and `fields.jsonl` only. The install script grants it nothing else in the data folder, and it sets no default access rule on that folder, so a new file there stays closed to `aavi-census`.
+The user `aavi-census` has read access on `census.jsonl` and `fields.jsonl` only. It also has traverse access (`x`, no listing) on each folder from `/home/ubuntu` down to the data folder. The grant script `grant-read.sh` gives it nothing else in the data folder, and it sets no default access rule on that folder, so a new file there stays closed to `aavi-census`.
+
+#### Why the grant is re-applied before every run
+
+The grant is not a one-time install step, because two things undo it after the install:
+
+- Crew's restart runs `chmod` on `~/.kiro/crew`. That resets the ACL mask on the folder to `---`. The mask caps every named-user entry, so the `x` entry for `aavi-census` is still listed but no longer works.
+- An app update replaces the app folder with a new one. The new folder has no entry for `aavi-census`, so the entry is dropped.
+
+So the unit runs `ExecStartPre=+/opt/aavi-census/grant-read.sh` before each push. The `+` makes systemd run that one step as root without the sandbox, while the push itself still runs as `aavi-census`. The script sets the `x` and `r` entries again and lets `setfacl` recalculate the mask, so the entries work. It uses `setfacl -P`, so it never follows a link at the last path component.
+
+The script refuses when a folder on the path, or a census file, is a link or is owned by anyone except `ubuntu` and `root`. It then prints `grant-read: refused`, with no path, changes nothing and exits 1. A failed `setfacl` prints `grant-read: fail acl` and exits 1. A census file that does not exist yet is skipped.
 
 It can add rows to the two census tables with `INSERT ... ON CONFLICT (source, day) DO NOTHING`, and it can read them back with `SELECT`. It never updates or deletes a row. Its output holds counts, source keys and days only. It prints no address, no file line and no part of the connection string.
 
@@ -178,10 +189,10 @@ The reason never carries any part of the database's own error message.
 Run as root, from the root of this repository.
 
 1. Place the database address in `/etc/aavi-census/db.url` with mode 0600, owned by root. It is the writer login for the `aavi` database.
-2. Run `ops/census-push/install.sh`.
+2. Run `ops/census-push/install.sh`. It installs `grant-read.sh` to `/opt/aavi-census/` and runs it once. The unit runs it again before every push.
 3. Run `systemctl start aavi-census-push.service` once, so you can check the first run before the timer fires.
 
-The script refuses to run unless you are root. It also refuses to run if its own folder is not owned by root, because an agent can write to a folder it owns. It refuses to run if a link sits at any path it touches: the program, the data files, `/opt/aavi-census`, `/etc/aavi-census` or the unit files. Each refusal prints one short line with no path. The script does not read `db.url` and does not print it.
+The script refuses to run unless you are root. It also refuses to run if its own folder is not owned by root, because an agent can write to a folder it owns. It refuses to run if a link sits at any path it touches: the program, `grant-read.sh`, the data files, `/opt/aavi-census`, `/etc/aavi-census` or the unit files. Each refusal prints one short line with no path. The script does not read `db.url` and does not print it.
 
 ### Check a run
 
@@ -191,7 +202,7 @@ journalctl -u aavi-census-push.service -n 20 --no-pager
 getfacl /home/ubuntu/.kiro/crew/apps/aavi-watch/data/census.jsonl /home/ubuntu/.kiro/crew/apps/aavi-watch/data/fields.jsonl
 ```
 
-`systemctl status` shows whether the last run exited with 0. `journalctl -u` shows the summary line for each file. A failure prints a short kind only, such as `census-push: fail db-error <file>`. `getfacl` shows that `aavi-census` can read the two files and nothing else in the data folder.
+`systemctl status` shows whether the last run exited with 0. `journalctl -u` shows the summary line for each file. A failure prints a short kind only, such as `census-push: fail db-error <file>`. `getfacl` shows that `aavi-census` can read the two files and nothing else in the data folder. If the push prints `refused unreadable`, check `journalctl` for a `grant-read: refused` or `grant-read: fail acl` line from the pre-step. Also check that the `mask::` line on each folder is not `---`.
 
 ### Rotate the writer password
 

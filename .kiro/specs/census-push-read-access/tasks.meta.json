@@ -1,0 +1,188 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration test": {
+      "status": "passed",
+      "failingExample": "tests/ops.grant-read.test.ts: (1) \"unit runs grant-read.sh as root before the push\" failed: the unit's 28 lines do not include \"ExecStartPre=+/opt/aavi-census/grant-read.sh\". (2) \"grant-read.sh exists\" failed: expected false to be true (ops/census-push/grant-read.sh is absent).",
+      "lastRunTimestamp": 1796214007908
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213947941
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213961073
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214023703
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213947978
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214029397
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214093606
+      }
+    ],
+    "3.1 Write `ops/census-push/grant-read.sh`": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948038
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214099954
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214167627
+      }
+    ],
+    "3.2 Add the pre-step to the unit": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948075
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214175865
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214258795
+      }
+    ],
+    "3.3 Make `install.sh` install and call the script": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948109
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214263867
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214358268
+      }
+    ],
+    "3.4 Update the README and the existing tests": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948143
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214363206
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214452829
+      }
+    ],
+    "3.5 Add the remaining tests to `tests/ops.grant-read.test.ts`": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948180
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214461733
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214647975
+      }
+    ],
+    "3.6 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948221
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214655471
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214683006
+      }
+    ],
+    "3.7 Verify preservation tests still pass": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948260
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214682731
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214732940
+      }
+    ],
+    "4. Checkpoint - Run the full checks and report counts": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796213948320
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214978905
+      },
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796215317723
+      }
+    ],
+    "3. Fix for lost read access on the census push": [
+      {
+        "executionId": "5942829d-1437-4302-9fca-7b6da14ca9e9",
+        "chatSessionId": "sess_b38232be-20b3-43a8-9096-ee84b54552ed",
+        "timestamp": 1796214733034
+      }
+    ]
+  }
+}
