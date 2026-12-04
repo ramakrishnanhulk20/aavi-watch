@@ -66,3 +66,7 @@ Do not start it through a login shell. A login shell runs start-up files from th
 ## Server hardening
 
 Four settings outside the App close gaps in Crew's sandbox: blocked private network addresses, no root access for the Crew user, a read-only app folder, and persistent memory off. They are in [ops/server/README.md](ops/server/README.md).
+
+## How it was built
+
+Kiro wrote this app from the specs in `.kiro/specs`, with the steering files in `.kiro/steering`, up to task 16.10 of `crew-fixes-2` on 3 December. From 3 December at about 19:00 UTC the founder moved the rest of the work to Claude Code, another AI coding tool: the rest of `crew-fixes-2`, which moved the app onto engine 0.12.0, and the changes since, this README's included. Claude Code also wrote the server hardening files in `ops/server`, drafted the prompts the founder gave Kiro, and made a one-line build fix on 1 December. The engine copies in `vendor/` were packed from the product repo outside Kiro. The full account is at https://aavi.vercel.app/docs/kiro.
