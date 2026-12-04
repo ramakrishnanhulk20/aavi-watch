@@ -5,34 +5,45 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
-const REQUIRED_EXPORTS = ['fieldFingerprint', 'fingerprintFields'];
+// The census code calls these three. A package without any of them would build and then fail on the server.
+const REQUIRED_EXPORTS = [
+  ['fieldFingerprint', 'function'],
+  ['countDrops', 'function'],
+  ['FINGERPRINT_SCHEME', 'string'],
+];
 
-// Hash first: a tarball that fails it is never unpacked or run.
-export async function verifyVendor(check, read, load) {
-  let bytes;
-  try {
-    bytes = await read(check.tarballPath);
-  } catch {
-    return { ok: false, kind: 'hash' };
-  }
-  const actual = createHash('sha256').update(bytes).digest('hex');
-  if (actual !== check.expectedSha256.toLowerCase()) return { ok: false, kind: 'hash' };
-  try {
-    const mod = await load(bytes);
-    for (const name of REQUIRED_EXPORTS) {
-      if (typeof mod[name] !== 'function') return { ok: false, kind: 'export' };
+// Throws Error('export') unless every required export is present with its type.
+export function checkExports(mod) {
+  for (const [name, type] of REQUIRED_EXPORTS) {
+    let value;
+    try {
+      value = mod[name];
+    } catch {
+      throw new Error('export');
     }
-  } catch {
-    return { ok: false, kind: 'export' };
+    if (typeof value !== type) throw new Error('export');
   }
-  return { ok: true };
 }
 
-// io.point runs only after both checks pass, so a failed check leaves package.json alone.
-export async function verifyAndPoint(check, io) {
-  const outcome = await verifyVendor(check, io.readFile, io.importTarball);
-  if (outcome.ok) await io.point(await io.readFile(check.tarballPath));
-  return outcome;
+// Hash first: a tarball that fails it is never unpacked or run. The comparison is exact, so an
+// expected value in another case or with spaces is a mismatch, never a match.
+// Throws Error('hash') or Error('export'). Writes nothing outside a temporary folder it removes.
+export async function verifyVendor(tarballPath, expectedSha256) {
+  let bytes;
+  try {
+    bytes = await readFile(tarballPath);
+  } catch {
+    throw new Error('hash');
+  }
+  const actual = createHash('sha256').update(bytes).digest('hex');
+  if (typeof expectedSha256 !== 'string' || actual !== expectedSha256) throw new Error('hash');
+  let mod;
+  try {
+    mod = await importTarball(bytes);
+  } catch {
+    throw new Error('export');
+  }
+  checkExports(mod);
 }
 
 function readTar(tar) {

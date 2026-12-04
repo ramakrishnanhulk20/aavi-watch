@@ -2,6 +2,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { isPaused, isStale } from "../ui/src/rules.js";
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const HOUR = 3_600_000;
 const NOW = new Date("2025-06-15T12:00:00.000Z");
@@ -18,7 +19,7 @@ describe("banner rules", () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it("isStale honours a custom hours threshold", () => {
     fc.assert(

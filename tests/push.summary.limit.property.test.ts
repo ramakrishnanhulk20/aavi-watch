@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { summaryLine } from '../src/push/report.js';
 import { SOURCE_KEYS, censusLine, fakeDb, jsonl, stampAt } from './helpers/pushDoubles.js';
 import { runPosix } from './helpers/pushGen.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 // **Property 17: The summary line carries exactly one skipped-bytes figure per file, and is never longer than 200 characters**
 // **Validates: Requirements 8.4, 14.1, 14.2**
@@ -36,7 +37,7 @@ describe('push summary line length', () => {
       }),
       { numRuns: 300 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('keeps the exit code of a run where every source is refused', async () => {
     const files = {

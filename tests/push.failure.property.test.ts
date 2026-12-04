@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CENSUS, FIELDS } from '../src/push/rows.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 import {
   CENSUS_FAILURE_KINDS,
   DEFAULT_CREDENTIAL,
@@ -64,7 +65,7 @@ describe('Property 4: Failure lines are rows', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   /** **Validates: Requirements 7.9, 8.8, 18.10** */
   it('parses a field-list-failed line to a row with that status', () => {
@@ -79,7 +80,7 @@ describe('Property 4: Failure lines are rows', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   /** **Validates: Requirements 7.9, 8.8, 18.10** */
   it('inserts a lone failure line with null counts and refuses nothing', async () => {

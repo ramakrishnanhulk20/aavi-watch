@@ -16,6 +16,7 @@ from backend.tests.test_routes import FIXTURE, FakeCron, STORED_NAME, STORED_OWN
 
 POSIX = hasattr(os, "mkfifo") and hasattr(os, "O_NOFOLLOW")
 WAIT_SECONDS = 5
+UNREADABLE = {"error": "unreadable"}
 
 COUNT_DROP = {
     "kind": "count-drop",
@@ -79,19 +80,19 @@ class UnsafeFileTests(SafeRouteCase):
         else:
             os.mkdir(path)
 
-    def test_flags_file_that_is_a_link_fifo_or_folder_reads_as_empty(self):
+    def test_flags_file_that_is_a_link_fifo_or_folder_is_unreadable(self):
         for kind in ("link", "fifo", "folder"):
             with self.subTest(kind=kind):
                 self.plant(kind, "flags.json", json.dumps({"testford": "secret"}))
                 reply = self.call(routes.get_flags)
-                self.assertEqual((reply.status, reply.body), (200, {"flags": {}}))
+                self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
                 self.assertIn("refused", self.logger.lines)
                 if kind == "folder":
                     os.rmdir(self.path("flags.json"))
                 else:
                     os.remove(self.path("flags.json"))
 
-    def test_census_file_that_is_a_link_fifo_or_folder_gives_no_lines(self):
+    def test_census_file_that_is_a_link_fifo_or_folder_is_unreadable(self):
         line = json.dumps(
             {"source": "testford", "takenAt": "2025-01-02T00:00:00Z", "total": 10, "counts": {"lead": 6}}
         )
@@ -100,20 +101,19 @@ class UnsafeFileTests(SafeRouteCase):
             with self.subTest(kind=kind):
                 self.plant(kind, "census.jsonl", line + "\n")
                 reply = self.call(routes.get_summary)
-                self.assertEqual(reply.status, 200)
-                self.assertEqual({s["state"] for s in reply.body["sources"]}, {"none"})
+                self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
                 if kind == "folder":
                     os.rmdir(self.path("census.jsonl"))
                 else:
                     os.remove(self.path("census.jsonl"))
 
-    def test_sources_file_that_is_a_link_fifo_or_folder_gives_an_empty_summary(self):
+    def test_sources_file_that_is_a_link_fifo_or_folder_is_unreadable(self):
         for kind in ("link", "fifo", "folder"):
             with self.subTest(kind=kind):
                 with open(FIXTURE, encoding="utf-8") as handle:
                     self.plant(kind, "sources.json", handle.read())
                 reply = self.call(routes.get_summary)
-                self.assertEqual((reply.status, reply.body), (200, {"sources": []}))
+                self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
                 if kind == "folder":
                     os.rmdir(self.path("sources.json"))
                 else:
@@ -125,7 +125,82 @@ class UnsafeFileTests(SafeRouteCase):
         with open(os.path.join(real, "r1.json"), "w", encoding="utf-8") as handle:
             handle.write(json.dumps({"status": "ok"}))
         os.symlink(real, self.path(routes.RUNS_DIR))
-        self.assertEqual(self.call(routes.get_runs).body, {"runs": []})
+        reply = self.call(routes.get_runs)
+        self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
+        self.assertEqual(self.logger.lines, ["refused"])
+
+    def test_a_link_at_the_data_folder_is_refused_by_every_route(self):
+        real = os.path.join(self.outside, "real-data")
+        os.makedirs(os.path.join(real, routes.RUNS_DIR))
+        with open(os.path.join(real, routes.RUNS_DIR, "r1.json"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"status": "secret"}))
+        with open(os.path.join(real, "flags.json"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"testford": "secret"}))
+        shutil.copyfile(FIXTURE, os.path.join(real, "sources.json"))
+        with open(os.path.join(real, "census.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write("secret\n")
+        linked = os.path.join(self.outside, "data")
+        os.symlink(real, linked)
+        self.ctx.data_dir = linked
+        for handler, body in (
+            (routes.get_runs, b""),
+            (routes.get_flags, b""),
+            (routes.get_summary, b""),
+            (routes.post_clear_flag, json.dumps({"key": "testford"}).encode("utf-8")),
+        ):
+            with self.subTest(handler=handler.__name__):
+                reply = self.call(handler, body)
+                self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
+        with open(os.path.join(real, "flags.json"), encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle), {"testford": "secret"})
+
+    def test_a_link_swapped_in_after_the_folder_check_is_not_followed(self):
+        real = os.path.join(self.outside, "runs")
+        os.mkdir(real)
+        with open(os.path.join(real, "r1.json"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"status": "secret"}))
+        os.mkdir(self.path(routes.RUNS_DIR))
+        with open(os.path.join(self.path(routes.RUNS_DIR), "r1.json"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"status": "ok"}))
+
+        def swap(name):
+            if name == routes.RUNS_DIR:
+                os.rename(self.path(routes.RUNS_DIR), self.path("moved"))
+                os.symlink(real, self.path(routes.RUNS_DIR))
+
+        self.addCleanup(setattr, safefile, "_before_open", safefile._before_open)
+        safefile._before_open = swap
+        reply = self.call(routes.get_runs)
+        self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
+
+    def test_a_run_file_swapped_for_a_link_after_the_listing_is_skipped(self):
+        os.mkdir(self.path(routes.RUNS_DIR))
+        target = os.path.join(self.outside, "t.json")
+        with open(target, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"status": "secret"}))
+        for name in ("r1.json", "r2.json"):
+            with open(os.path.join(self.path(routes.RUNS_DIR), name), "w", encoding="utf-8") as handle:
+                handle.write(json.dumps({"status": "ok"}))
+
+        def swap(name):
+            if name == "r1.json":
+                path = os.path.join(self.path(routes.RUNS_DIR), name)
+                os.remove(path)
+                os.symlink(target, path)
+
+        self.addCleanup(setattr, safefile, "_before_open", safefile._before_open)
+        safefile._before_open = swap
+        self.assertEqual(self.call(routes.get_runs).body, {"runs": [{"status": "ok"}]})
+
+    def test_a_link_at_the_flags_folder_part_is_never_followed_by_clear_flag(self):
+        real = os.path.join(self.outside, "flags-real.json")
+        with open(real, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"testford": "secret"}))
+        os.symlink(real, self.path("flags.json"))
+        reply = self.call(routes.post_clear_flag, json.dumps({"key": "testford"}).encode("utf-8"))
+        self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
+        with open(real, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle), {"testford": "secret"})
 
     def test_a_run_file_that_is_a_link_is_skipped(self):
         os.mkdir(self.path(routes.RUNS_DIR))
@@ -154,6 +229,58 @@ class UnsafeFileTests(SafeRouteCase):
         with open(self.path("flags.json"), encoding="utf-8") as handle:
             self.assertEqual(json.load(handle), {"testford": "x"})
 
+
+class CountingRead:
+    def __init__(self):
+        self.total = 0
+        self.real = os.read
+
+    def __call__(self, fd, size):
+        data = self.real(fd, size)
+        self.total += len(data)
+        return data
+
+
+class OversizedFlagsTests(SafeRouteCase):
+    def plant_big_flags(self):
+        with open(self.path("flags.json"), "wb") as handle:
+            handle.write(b"x" * (2 * 1024 * 1024))
+
+    def counted(self, handler, body=b""):
+        counter = CountingRead()
+        os.read = counter
+        try:
+            reply = self.call(handler, body)
+        finally:
+            os.read = counter.real
+        return reply, counter.total
+
+    def test_a_2_mb_flags_file_is_read_to_the_cap_and_refused(self):
+        self.plant_big_flags()
+        reply, total = self.counted(routes.get_flags)
+        self.assertLessEqual(total, routes.MAX_JSON_BYTES + 1)
+        self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
+        self.assertEqual(self.logger.lines, ["refused"])
+
+    def test_clear_flag_writes_nothing_when_flags_are_unreadable(self):
+        self.plant_big_flags()
+        before = {name: os.stat(self.path(name)).st_size for name in os.listdir(self.dir)}
+        body = json.dumps({"key": "testford"}).encode("utf-8")
+        reply, total = self.counted(routes.post_clear_flag, body)
+        # The route also reads the small build-time sources list.
+        self.assertLessEqual(total, routes.MAX_JSON_BYTES + 1 + os.path.getsize(self.build_list))
+        self.assertEqual((reply.status, reply.body), (503, UNREADABLE))
+        after = {name: os.stat(self.path(name)).st_size for name in os.listdir(self.dir)}
+        self.assertEqual(after, before)
+
+    def test_an_oversized_agent_run_file_is_skipped_not_a_503(self):
+        os.mkdir(self.path(routes.RUNS_DIR))
+        with open(os.path.join(self.path(routes.RUNS_DIR), "r1.json"), "wb") as handle:
+            handle.write(b"x" * (2 * 1024 * 1024))
+        with open(os.path.join(self.path(routes.RUNS_DIR), "r2.json"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"status": "ok"}))
+        reply = self.call(routes.get_runs)
+        self.assertEqual((reply.status, reply.body), (200, {"runs": [{"status": "ok"}]}))
 
 class FlagFeedTests(SafeRouteCase):
     def test_count_drop_record_comes_back_unchanged(self):

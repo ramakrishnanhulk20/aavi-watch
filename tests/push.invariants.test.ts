@@ -224,7 +224,7 @@ describe('C47: only the two data files are read and a forged line is bounded', (
     const dataDir = plain(r.ctx.dataDir);
     const seen = opened.paths.map(plain);
     const inData = seen.filter((p) => p.startsWith(dataDir + '/'));
-    expect(new Set(inData)).toEqual(new Set([`${dataDir}/census.jsonl`, `${dataDir}/fields.jsonl`]));
+    expect(new Set(inData)).toEqual(new Set([`${dataDir}/census.jsonl`, `${dataDir}/fields.jsonl`, `${dataDir}/dropped.json`]));
     expect(seen.filter((p) => p.endsWith('/db-url'))).toHaveLength(1);
     expect(seen.filter((p) => !p.startsWith(dataDir + '/') && !p.endsWith('/db-url'))).toEqual([]);
   });

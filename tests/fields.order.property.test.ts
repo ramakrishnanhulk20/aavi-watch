@@ -17,7 +17,10 @@ const genField: fc.Arbitrary<FieldInfo> = fc.oneof(
   fc.record({
     name: fc.string({ minLength: 1, maxLength: 8 }),
     type: fc.constantFrom('string', 'integer'),
-    codes: fc.array(fc.string({ maxLength: 6 }), { maxLength: 4 }),
+    codes: fc.uniqueArray(fc.record({ code: fc.string({ maxLength: 6 }), label: fc.string({ maxLength: 6 }) }), {
+      selector: (c) => c.code,
+      maxLength: 4,
+    }),
   }),
 );
 const genFields = fc.uniqueArray(genField, { selector: (f) => f.name, minLength: 1, maxLength: 6 });
@@ -69,7 +72,16 @@ describe('Property 8: a Field_Flag write precedes the baseline append', () => {
   });
 
   it('raises no flag when the fields did not change, and still appends the baseline', async () => {
-    const fields: FieldInfo[] = [{ name: 'a', type: 'string', codes: ['x', 'y'] }];
+    const fields: FieldInfo[] = [
+      {
+        name: 'a',
+        type: 'string',
+        codes: [
+          { code: 'x', label: 'X' },
+          { code: 'y', label: 'Y' },
+        ],
+      },
+    ];
     const fake = makeFakeFiles();
     await fake.files.write(FIELDS_PATH, baselineText(fields));
     const sample = fc.sample(genResult, 1)[0]!;

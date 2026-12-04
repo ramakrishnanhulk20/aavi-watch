@@ -17,6 +17,8 @@ from backend import autofix, state
 STATE_NAMES = ("autofix.json", "onboard-runs.jsonl")
 _ORIGINAL_PATHS = (state.STATE_FOLDER, autofix.SOURCES_LIST_PATH)
 REAL_OPEN_PR_CHECK = autofix.open_pr_check
+# A run_script item that makes run_job_async wait until the test cancels the call.
+HANG = object()
 
 
 async def clean_pr_check(key):
@@ -35,7 +37,9 @@ class FakeCron:
 
     def __init__(self, jobs=None, run_script=None):
         self.jobs = [dict(job) for job in (jobs or [])]
-        # Each item is True, False, an exception instance, or an exception class.
+        # Jobs given here stand for jobs the app already created.
+        self._created = {job.get("id") for job in self.jobs}
+        # Each item is True, False, HANG, an exception instance, or an exception class.
         self.run_script = list(run_script or [])
         # Lets a test model a host that accepts the update but drops project_path.
         self.ignore_project_path = False
@@ -46,7 +50,15 @@ class FakeCron:
         self._next_id = 1
 
     def list_jobs(self):
-        return self.jobs
+        # Crew lists only the jobs this app created, so a job planted in `jobs`
+        # without going through add_job_async is not visible.
+        return [job for job in self.jobs if job.get("id") in self._created]
+
+    def finish(self, job_id, status, run_ts=None):
+        """Models the end of a run: Crew sets last_status only once the run is over."""
+        job = self._find(job_id)
+        job["last_status"] = status
+        job["last_run_ts"] = run_ts if run_ts is not None else datetime.now(timezone.utc).isoformat()
 
     def _find(self, job_id):
         for job in self.jobs:
@@ -54,7 +66,48 @@ class FakeCron:
                 return job
         raise KeyError(job_id)
 
-    async def add_job_async(self, name, message, **fields):
+    # The parameter list is Crew 0.13.1's, with no **kwargs, so Python itself
+    # rejects a keyword such as minimal_context that the real call rejects.
+    async def add_job_async(
+        self,
+        name,
+        message,
+        *,
+        every_secs=None,
+        cron_expr=None,
+        agent=None,
+        command=None,
+        script=None,
+        agent_sequence=None,
+        env=None,
+        persistent_session=None,
+        silent=None,
+        enabled=True,
+        timezone=None,
+        skip_dates=None,
+        approval_mode=None,
+        timeout_secs=None,
+        timeout=None,
+    ):
+        given = {
+            "every_secs": every_secs,
+            "cron_expr": cron_expr,
+            "agent": agent,
+            "command": command,
+            "script": script,
+            "agent_sequence": agent_sequence,
+            "env": env,
+            "persistent_session": persistent_session,
+            "silent": silent,
+            "enabled": enabled,
+            "timezone": timezone,
+            "skip_dates": skip_dates,
+            "approval_mode": approval_mode,
+            "timeout_secs": timeout_secs,
+            "timeout": timeout,
+        }
+        # Only what the caller set is kept, so a test sees the call as it was made.
+        fields = {key: value for key, value in given.items() if value is not None}
         self.calls.append(("add", name))
         self.add_calls.append({"name": name, "message": message, **fields})
         job_id = "job-%d" % self._next_id
@@ -62,14 +115,17 @@ class FakeCron:
         # project_path stays unset because the real call has no such argument.
         job = {"id": job_id, "name": name, "message": message, "project_path": None}
         job.update(fields)
+        job.setdefault("last_status", None)
         # Crew stores the add argument "agent" as the job field "agent_id".
         job["agent_id"] = fields.get("agent")
         # Yields once, as a real call would, so concurrent startups can interleave.
         await asyncio.sleep(0)
         self.jobs.append(job)
+        self._created.add(job_id)
         return job_id
 
-    async def update_job_async(self, job_id, **fields):
+    async def update_job_async(self, job_id, **kwargs):
+        fields = kwargs
         # Recorded before the check so a test can see a refused attempt.
         self.calls.append(("update", job_id))
         self.update_calls.append({"id": job_id, "fields": dict(fields)})
@@ -88,6 +144,8 @@ class FakeCron:
         if not self.run_script:
             return True
         answer = self.run_script.pop(0)
+        if answer is HANG:
+            await asyncio.Event().wait()
         if isinstance(answer, BaseException) or (isinstance(answer, type) and issubclass(answer, BaseException)):
             raise answer
         return answer
@@ -102,8 +160,20 @@ class FakeCron:
     def run_job(self, *args, **kwargs):
         raise RuntimeError("synchronous mutator on the event loop")
 
-    def set_enabled_async(self, *args, **kwargs):
-        raise AssertionError("autofix must never enable or resume a job")
+    async def set_enabled_async(self, job_id, enabled):
+        self.calls.append(("enable", job_id))
+        for job in self.jobs:
+            if job.get("id") == job_id:
+                job["enabled"] = bool(enabled)
+                return True
+        return False
+
+    async def remove_job_async(self, job_id):
+        self.calls.append(("remove", job_id))
+        before = len(self.jobs)
+        self.jobs = [job for job in self.jobs if job.get("id") != job_id]
+        self._created.discard(job_id)
+        return len(self.jobs) < before
 
     def set_enabled(self, *args, **kwargs):
         raise AssertionError("autofix must never enable or resume a job")
@@ -329,6 +399,7 @@ def fix_job(job_id="job-1", name="aavi-fix", **fields):
         "enabled": False,
         "timeout_secs": autofix.TIMEOUT_SECS,
         "persistent_session": False,
+        "minimal_context": True,
     }
     job.update(copy.deepcopy(fields))
     return job

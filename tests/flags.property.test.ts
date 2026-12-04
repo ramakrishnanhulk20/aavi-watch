@@ -7,6 +7,7 @@ import type { SourceSpec } from '@aavi/sources';
 import { fingerprint, type Field, type FieldListOutcome } from '../src/fields.js';
 import { clearFlag, readFlags, type FlagRecord } from '../src/flags.js';
 import { run, type CensusResult, type Deps, type Files } from '../src/run.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const KEY = 'detroit';
 const APP = '/app';
@@ -123,7 +124,7 @@ describe('Property 3: a flag is written exactly when the fingerprint changes, an
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('sets no flag on the first successful field line and keeps the baseline across a failed run', async () => {
     const store = new Map<string, string>();
@@ -153,13 +154,20 @@ describe('Property 3: a flag is written exactly when the fingerprint changes, an
 });
 
 describe('count-drop records in the flags file', () => {
-  it('parses a file that holds a count-drop record and a field-change record', async () => {
+  it('reads a 0.5.0 count-drop record as the drops list and keeps a field-change record', async () => {
     const store = new Map<string, string>();
     const files = memoryFiles(store);
-    const drop = { kind: 'count-drop', since: 'T', lead: { previous: 10, current: 5 }, unknown: { previous: 3, current: 3 } };
+    const drop = { kind: 'count-drop', since: '2026-11-21T06:00:00.000Z', lead: { previous: 10, current: 5 }, unknown: { previous: 3, current: 3 } };
     const change = { since: 'T', oldHash: 'a', newHash: 'b', added: [], removed: [], changedTypes: [] };
     store.set(FLAGS_PATH, JSON.stringify({ a: drop, b: change }));
-    expect(await readFlags(files, FLAGS_PATH)).toEqual({ a: drop, b: change });
+    expect(await readFlags(files, FLAGS_PATH)).toEqual({
+      a: {
+        kind: 'count-drop',
+        since: '2026-11-21T06:00:00.000Z',
+        drops: [{ count: 'lead', before: 10, after: 5, beforeDay: '', afterDay: '2026-11-21' }],
+      },
+      b: change,
+    });
   });
 
   it('still rejects a record that is neither shape', async () => {

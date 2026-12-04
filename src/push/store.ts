@@ -70,21 +70,6 @@ export async function readBack<R>(db: DbClient, spec: TableSpec<R>, rows: R[]): 
   return stored;
 }
 
-// Read only, and only asked for a row that already differs. The table holds one row per source
-// and day, so this is true when the stored row is a success taken after the file row.
-export async function laterSuccessExists<R>(
-  db: DbClient,
-  spec: TableSpec<R>,
-  key: { source: string; day: string },
-  afterTakenAt: string,
-): Promise<boolean> {
-  const text =
-    `SELECT 1 FROM ${spec.def.name} ` +
-    "WHERE source = $1 AND day::text = $2 AND status = 'ok' AND taken_at > $3 LIMIT 1";
-  const result = await db.query(text, [key.source, key.day, afterTakenAt]);
-  return result.rows.length > 0;
-}
-
 function normal(values: unknown[]): unknown[] {
   return values.map((v) => (v === undefined ? null : v));
 }

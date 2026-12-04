@@ -30,15 +30,40 @@ describe("aavi-bot-token.service", () => {
   });
 });
 
+describe("aavi-census-push.service (Requirements 9.9, 10.1, 10.4)", () => {
+  const service = readFileSync(join(opsDir, "census-push", "aavi-census-push.service"), "utf8");
+  const lines = service.split(/\r?\n/).map((l) => l.trim());
+
+  it("stages the two files as root before the push", () => {
+    const pre = lines.filter((l) => l.startsWith("ExecStartPre="));
+    expect(pre).toEqual([
+      "ExecStartPre=+/usr/bin/python3 -I /opt/aavi-census/stage-census.py --tree /home/ubuntu/.kiro/crew/apps/aavi-watch/data --owner-uid 1000 --staging /var/lib/aavi-census/staging --staging-uid 0 --group aavi-census",
+    ]);
+  });
+
+  it("pushes from the staging folder and expects root as owner", () => {
+    expect(lines).toContain(
+      "ExecStart=/usr/local/bin/node /opt/aavi-census/census-push.mjs --data /var/lib/aavi-census/staging --owner-uid 0",
+    );
+  });
+
+  it("hides /home and still runs as aavi-census", () => {
+    expect(lines).toContain("ProtectHome=yes");
+    expect(lines).not.toContain("ProtectHome=read-only");
+    expect(lines.filter((l) => l === "User=aavi-census")).toHaveLength(1);
+  });
+});
+
 describe("ops/README.md", () => {
   const readme = read("README.md");
 
   it("names the install commands", () => {
     expect(readme).toContain("systemctl daemon-reload");
     expect(readme).toContain("systemctl enable --now aavi-bot-token.timer");
-    expect(readme).toContain("install -m 0755 ops/mint-token.mjs /opt/aavi-bot/mint-token.mjs");
-    expect(readme).toContain("install -m 0644 ops/aavi-bot-token.service /etc/systemd/system/aavi-bot-token.service");
-    expect(readme).toContain("install -m 0644 ops/aavi-bot-token.timer /etc/systemd/system/aavi-bot-token.timer");
+    expect(readme).toContain("sh ops/census-push/root-copy.sh");
+    expect(readme).not.toContain("install -m 0755 ops/mint-token.mjs");
+    expect(readme).not.toContain("install -m 0644 ops/aavi-bot-token.service");
+    expect(readme).not.toContain("install -m 0644 ops/aavi-bot-token.timer");
   });
 
   it("names the file modes", () => {
@@ -55,7 +80,7 @@ describe("ops/README.md", () => {
   });
 
   it("names the agent file after the declared agent name", () => {
-    expect(readme).toContain("~/.kiro/agents/aavi-watch--aavi-onboarder.json");
+    expect(readme).toContain("/home/ubuntu/.kiro/agents/aavi-watch--aavi-onboarder.json");
     expect(readme).not.toContain("aavi-watch--onboarder.json");
   });
 

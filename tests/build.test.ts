@@ -9,9 +9,9 @@ import { build, type BuildOptions } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { buildOptions, pushBuildOptions } from '../build-options.mjs';
 import { loadRegistry, writeSourcesFile } from '../scripts/write-sources-list.mjs';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const TIMEOUT = 30_000;
 
 function specifiers(code: string): string[] {
   const found: string[] = [];
@@ -37,7 +37,7 @@ describe('build options', () => {
     expect(buildOptions.sourcemap).toBe(false);
     expect(buildOptions.entryPoints).toEqual(['src/census.ts']);
   });
-});
+}, PROCESS_TEST_TIMEOUT);
 
 describe('stale-build test', () => {
   it(
@@ -58,9 +58,9 @@ describe('stale-build test', () => {
         await rm(dir, { recursive: true, force: true });
       }
     },
-    TIMEOUT,
+    PROCESS_TEST_TIMEOUT,
   );
-});
+}, PROCESS_TEST_TIMEOUT);
 
 describe('stale-build test for the push and the sources list', () => {
   it(
@@ -84,7 +84,7 @@ describe('stale-build test for the push and the sources list', () => {
         await rm(dir, { recursive: true, force: true });
       }
     },
-    TIMEOUT,
+    PROCESS_TEST_TIMEOUT,
   );
 
   it('keeps dist/census.mjs free of imports other than node: built-ins', async () => {
@@ -93,7 +93,7 @@ describe('stale-build test for the push and the sources list', () => {
     expect(found.length).toBeGreaterThan(0);
     for (const spec of found) expect(spec.startsWith('node:')).toBe(true);
   });
-});
+}, PROCESS_TEST_TIMEOUT);
 
 describe('build failure', () => {
   it(
@@ -106,7 +106,7 @@ describe('build failure', () => {
         await cp(join(root, 'package.json'), join(dir, 'package.json'));
         await cp(join(root, 'package-lock.json'), join(dir, 'package-lock.json'));
         await mkdir(join(dir, 'vendor'));
-        await cp(join(root, 'vendor', 'aavi-sources-0.11.2.tgz'), join(dir, 'vendor', 'aavi-sources-0.11.2.tgz'));
+        await cp(join(root, 'vendor', 'aavi-sources-0.12.0.tgz'), join(dir, 'vendor', 'aavi-sources-0.12.0.tgz'));
         await symlink(join(root, 'node_modules'), join(dir, 'node_modules'), 'junction');
         await mkdir(join(dir, 'dist'));
         const known = Buffer.from('// known bytes\nexport {};\n');
@@ -135,6 +135,6 @@ describe('build failure', () => {
         await rm(dir, { recursive: true, force: true });
       }
     },
-    TIMEOUT,
+    PROCESS_TEST_TIMEOUT,
   );
-});
+}, PROCESS_TEST_TIMEOUT);

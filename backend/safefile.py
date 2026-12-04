@@ -25,9 +25,26 @@ def log_refusal(ctx):
         pass
 
 
-def _read_open(path, owner_uid, max_bytes, tail):
+class Absent(Exception):
+    """Raised when a part of the path does not exist. A missing file is not a refusal."""
+
+
+# Tests replace this to run code between two opens, so they can swap a link in after a check.
+def _before_open(name):
+    pass
+
+
+def _read_open(path, owner_uid, max_bytes, tail, dir_fd=None, absent=False):
+    _before_open(path)
     try:
-        fd = os.open(path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK | _BINARY)
+        if dir_fd is None:
+            fd = os.open(path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK | _BINARY)
+        else:
+            fd = os.open(path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK | _BINARY, dir_fd=dir_fd)
+    except FileNotFoundError:
+        if absent:
+            raise Absent() from None
+        raise Refused() from None
     except OSError:
         raise Refused() from None
     try:
@@ -75,11 +92,14 @@ def _temp_name():
     return ".tmp-" + uuid.uuid4().hex
 
 
-def safe_write(dirpath, filename, data):
-    """Write data to a new random-named file in dirpath, then rename it over filename."""
-    temp = os.path.join(dirpath, _temp_name())
+def _write_named(dirpath, dir_fd, filename, data):
+    # With a folder handle every name is relative to it. Without one, names are joined to dirpath.
+    base = _temp_name()
+    temp = base if dir_fd is not None else os.path.join(dirpath, base)
+    target = filename if dir_fd is not None else os.path.join(dirpath, filename)
+    handle = {} if dir_fd is None else {"dir_fd": dir_fd}
     try:
-        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW | _BINARY, 0o600)
+        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW | _BINARY, 0o600, **handle)
     except OSError:
         raise Refused() from None
     try:
@@ -90,13 +110,115 @@ def safe_write(dirpath, filename, data):
             os.fsync(fd)
         finally:
             os.close(fd)
-        os.replace(temp, os.path.join(dirpath, filename))
+        if dir_fd is None:
+            os.replace(temp, target)
+        else:
+            # rename replaces an existing name on Linux, as replace does.
+            os.rename(temp, target, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
     except OSError:
         try:
-            os.unlink(temp)
+            os.unlink(temp, **handle)
         except OSError:
             pass
         raise Refused() from None
+
+
+def safe_write(dirpath, filename, data):
+    """Write data to a new random-named file in dirpath, then rename it over filename."""
+    _write_named(dirpath, None, filename, data)
+
+
+_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_BY_HANDLE = (
+    all(fn in os.supports_dir_fd for fn in (os.open, os.rename, os.unlink)) and os.listdir in os.supports_fd
+)
+
+
+class Dir:
+    """An open folder. On Linux it holds a handle. Elsewhere it holds the path, which is for tests only."""
+
+    def __init__(self, fd, path):
+        self.fd = fd
+        self.path = path
+
+    def close(self):
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+            self.fd = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+def open_dir(root, *parts):
+    """Open root, then each part relative to the folder before it, with O_NOFOLLOW and O_DIRECTORY.
+
+    root is the app folder or its parent, which only the owner can change. A link at any part
+    raises Refused. A part that does not exist raises Absent.
+    """
+    if not _BY_HANDLE:
+        path = root
+        for part in parts:
+            _before_open(part)
+            path = os.path.join(path, part)
+            if not os.path.lexists(path):
+                raise Absent()
+            if os.path.islink(path) or not os.path.isdir(path):
+                raise Refused()
+        return Dir(None, path)
+    try:
+        fd = os.open(root, os.O_RDONLY | _DIRECTORY)
+    except FileNotFoundError:
+        raise Absent() from None
+    except OSError:
+        raise Refused() from None
+    for part in parts:
+        _before_open(part)
+        try:
+            child = os.open(part, os.O_RDONLY | _DIRECTORY | _NOFOLLOW, dir_fd=fd)
+        except FileNotFoundError:
+            os.close(fd)
+            raise Absent() from None
+        except OSError:
+            os.close(fd)
+            raise Refused() from None
+        os.close(fd)
+        fd = child
+    return Dir(fd, os.path.join(root, *parts))
+
+
+def list_names(folder):
+    """List the names in an open folder, through its handle."""
+    try:
+        return os.listdir(folder.fd if folder.fd is not None else folder.path)
+    except OSError:
+        raise Refused() from None
+
+
+def read_in(folder, name, owner_uid, max_bytes=None):
+    """Read a regular file by name inside an open folder. Absent when it does not exist."""
+    if folder.fd is None:
+        return _read_open(os.path.join(folder.path, name), owner_uid, max_bytes, False, absent=True)[0]
+    return _read_open(name, owner_uid, max_bytes, False, dir_fd=folder.fd, absent=True)[0]
+
+
+def read_tail_in(folder, name, owner_uid, max_bytes):
+    """Read the last max_bytes of a file inside an open folder. Returns (bytes, cut)."""
+    if folder.fd is None:
+        return _read_open(os.path.join(folder.path, name), owner_uid, max_bytes, True, absent=True)
+    return _read_open(name, owner_uid, max_bytes, True, dir_fd=folder.fd, absent=True)
+
+
+def write_in(folder, filename, data):
+    """Write data to a new random-named file in an open folder, then rename it over filename."""
+    _write_named(folder.path, folder.fd, filename, data)
 
 
 def safe_append(path, data):

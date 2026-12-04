@@ -1,13 +1,25 @@
+import asyncio
 import json
 import os
 import re
-import stat as statmod
 from dataclasses import dataclass
 from typing import Any
 
 from aiohttp import web
 
-from .safefile import Refused, log_refusal, safe_read, safe_write
+from . import state
+from .safefile import (
+    Absent,
+    Refused,
+    list_names,
+    log_refusal,
+    open_dir,
+    read_in,
+    read_tail_in,
+    safe_read,
+    safe_read_tail,
+    write_in,
+)
 
 
 @dataclass(frozen=True)
@@ -30,6 +42,8 @@ SOURCES_FILE = "sources.json"
 CENSUS_FILE = "census.jsonl"
 FLAGS_FILE = "flags.json"
 RUNS_DIR = "agent-runs"
+END_KIND = "fix-end"
+STATE_RUNS_FILE = "onboard-runs.jsonl"
 
 # The list the build wrote. A key is valid for clear-flag only if it is here, whatever
 # the run-time list in the data folder says, because the sandbox can write that one.
@@ -56,8 +70,19 @@ def _reject(status, kind):
     return _reply({"error": kind}, status)
 
 
-def _path(ctx, *parts):
-    return os.path.join(str(ctx.data_dir), *parts)
+class _Unreadable(Exception):
+    """A refused or oversized read. Carries nothing, so no path or content can leak."""
+
+
+def _unreadable_reply():
+    return _reply({"error": "unreadable"}, 503)
+
+
+def _data_folder(ctx, *parts):
+    # The folder above the data folder is the owner's, so the walk starts there and the
+    # data folder itself is opened without following a link.
+    full = os.path.abspath(str(ctx.data_dir))
+    return open_dir(os.path.dirname(full), os.path.basename(full), *parts)
 
 
 def _owner_uid():
@@ -66,30 +91,47 @@ def _owner_uid():
     return getter() if getter else 0
 
 
-def _read_bytes(ctx, path):
-    # None for a missing file. A link, FIFO, folder or foreign owner is logged as a fixed word and also gives None.
-    if not os.path.lexists(path):
-        return None
-    try:
-        return safe_read(path, _owner_uid())
-    except Refused:
+def _parse_json(ctx, raw):
+    if len(raw) > MAX_JSON_BYTES:
         log_refusal(ctx)
-        return None
-
-
-def _read_json_file(ctx, path):
-    raw = _read_bytes(ctx, path)
-    if raw is None or len(raw) > MAX_JSON_BYTES:
-        return None
+        raise _Unreadable()
     try:
         return json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return None
 
 
-def _read_sources(ctx, path=None):
+def _read_json_sync(ctx, name):
+    # None for a missing file or bad JSON. A refused or oversized file is logged and raises.
+    try:
+        with _data_folder(ctx) as folder:
+            raw = read_in(folder, name, _owner_uid(), MAX_JSON_BYTES)
+    except Absent:
+        return None
+    except Refused:
+        log_refusal(ctx)
+        raise _Unreadable() from None
+    return _parse_json(ctx, raw)
+
+
+def _read_build_json_sync(ctx, path):
+    # The build list sits in the install folder, which the Sandbox cannot write.
+    if not os.path.lexists(path):
+        return None
+    try:
+        raw = safe_read(path, _owner_uid(), MAX_JSON_BYTES)
+    except Refused:
+        log_refusal(ctx)
+        raise _Unreadable() from None
+    return _parse_json(ctx, raw)
+
+
+async def _read_sources(ctx, build=False):
     # None means the list is missing or unusable, which callers treat as "no sources".
-    data = _read_json_file(ctx, path if path is not None else _path(ctx, SOURCES_FILE))
+    if build:
+        data = await asyncio.to_thread(_read_build_json_sync, ctx, BUILD_SOURCES_FILE)
+    else:
+        data = await asyncio.to_thread(_read_json_sync, ctx, SOURCES_FILE)
     if not isinstance(data, dict) or not isinstance(data.get("sources"), list):
         return None
     entries = []
@@ -108,27 +150,33 @@ def _read_sources(ctx, path=None):
     return entries
 
 
-def _read_flags(ctx):
-    data = _read_json_file(ctx, _path(ctx, FLAGS_FILE))
+async def _read_flags(ctx):
+    data = await asyncio.to_thread(_read_json_sync, ctx, FLAGS_FILE)
     return data if isinstance(data, dict) else {}
 
 
-def _read_tail_lines(ctx, path):
-    whole = _read_bytes(ctx, path)
-    if whole is None:
+def _read_tail_sync(ctx, name):
+    try:
+        with _data_folder(ctx) as folder:
+            raw, cut = read_tail_in(folder, name, _owner_uid(), MAX_TAIL_BYTES)
+    except Absent:
         return []
-    start = max(0, len(whole) - MAX_TAIL_BYTES)
-    raw = whole[start:]
+    except Refused:
+        log_refusal(ctx)
+        raise _Unreadable() from None
     lines = raw.split(b"\n")
-    if start > 0:
+    if cut:
         # The first piece may be cut mid-line.
         lines = lines[1:]
     return lines[-MAX_LINES:]
 
 
-def _census_lines(ctx):
+async def _read_tail_lines(ctx, name):
+    return await asyncio.to_thread(_read_tail_sync, ctx, name)
+
+async def _census_lines(ctx):
     parsed = []
-    for raw in _read_tail_lines(ctx, _path(ctx, CENSUS_FILE)):
+    for raw in await _read_tail_lines(ctx, CENSUS_FILE):
         raw = raw.strip()
         if not raw:
             continue
@@ -250,40 +298,94 @@ async def _read_body(request):
 
 
 async def get_summary(request, ctx):
-    entries = _read_sources(ctx)
-    if entries is None:
-        return _reply({"sources": []})
-    lines = _census_lines(ctx)
+    try:
+        entries = await _read_sources(ctx)
+        if entries is None:
+            return _reply({"sources": []})
+        lines = await _census_lines(ctx)
+    except _Unreadable:
+        return _unreadable_reply()
     return _reply({"sources": [_summarize_source(entry, lines) for entry in entries]})
 
 
 async def get_flags(request, ctx):
-    return _reply({"flags": _read_flags(ctx)})
+    try:
+        flags = await _read_flags(ctx)
+    except _Unreadable:
+        return _unreadable_reply()
+    return _reply({"flags": flags})
+
+
+def _clean_record(data):
+    record = {}
+    for key, value in list(data.items())[:MAX_RUN_KEYS]:
+        if isinstance(key, str) and len(key) <= 64 and (
+            value is None or isinstance(value, (bool, int, float, str))
+        ):
+            record[key] = value[:MAX_TEXT] if isinstance(value, str) else value
+    return record
+
+
+def _agent_run_records_sync(ctx):
+    # Raises _Unreadable when the data folder or the runs folder is a link, or is not a folder.
+    runs = []
+    try:
+        with _data_folder(ctx, RUNS_DIR) as folder:
+            names = sorted(n for n in list_names(folder) if n.endswith(".json"))
+            for name in names[-MAX_RUN_FILES:]:
+                try:
+                    raw = read_in(folder, name, _owner_uid(), MAX_JSON_BYTES)
+                    data = _parse_json(ctx, raw)
+                except Absent:
+                    continue
+                except Refused:
+                    # One bad run file must not hide the others.
+                    log_refusal(ctx)
+                    continue
+                except _Unreadable:
+                    # Oversized. The refusal is already logged.
+                    continue
+                if isinstance(data, dict):
+                    runs.append(_clean_record(data))
+    except Absent:
+        return []
+    except Refused:
+        log_refusal(ctx)
+        raise _Unreadable() from None
+    return runs
+
+
+def _end_line_records(ctx):
+    # The State_Folder is not writable from the Sandbox, but the read is bounded all the same.
+    path = os.path.join(state.STATE_FOLDER, STATE_RUNS_FILE)
+    if not os.path.lexists(path):
+        return []
+    try:
+        raw, cut = safe_read_tail(path, _owner_uid(), MAX_TAIL_BYTES)
+    except Refused:
+        log_refusal(ctx)
+        return []
+    lines = raw.split(b"\n")
+    if cut:
+        lines = lines[1:]
+    ends = []
+    for line in lines[-MAX_LINES:]:
+        try:
+            item = json.loads(line.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if isinstance(item, dict) and item.get("kind") == END_KIND:
+            ends.append(_clean_record(item))
+    return ends[-MAX_RUN_FILES:]
 
 
 async def get_runs(request, ctx):
-    folder = _path(ctx, RUNS_DIR)
     try:
-        # lstat does not follow, so a link planted at the folder is not listed.
-        if not statmod.S_ISDIR(os.lstat(folder).st_mode):
-            log_refusal(ctx)
-            return _reply({"runs": []})
-        names = sorted(n for n in os.listdir(folder) if n.endswith(".json"))
-    except OSError:
-        return _reply({"runs": []})
-    runs = []
-    for name in names[-MAX_RUN_FILES:]:
-        data = _read_json_file(ctx, os.path.join(folder, name))
-        if not isinstance(data, dict):
-            continue
-        record = {}
-        for key, value in list(data.items())[:MAX_RUN_KEYS]:
-            if isinstance(key, str) and len(key) <= 64 and (
-                value is None or isinstance(value, (bool, int, float, str))
-            ):
-                record[key] = value[:MAX_TEXT] if isinstance(value, str) else value
-        runs.append(record)
-    return _reply({"runs": runs})
+        records = await asyncio.to_thread(_agent_run_records_sync, ctx)
+    except _Unreadable:
+        return _unreadable_reply()
+    ends = await asyncio.to_thread(_end_line_records, ctx)
+    return _reply({"runs": records + ends})
 
 
 async def get_job(request, ctx):
@@ -321,7 +423,8 @@ async def post_resume(request, ctx):
 
 
 def _write_flags(ctx, flags):
-    safe_write(str(ctx.data_dir), FLAGS_FILE, json.dumps(flags).encode("utf-8"))
+    with _data_folder(ctx) as folder:
+        write_in(folder, FLAGS_FILE, json.dumps(flags).encode("utf-8"))
 
 
 async def post_clear_flag(request, ctx):
@@ -331,16 +434,19 @@ async def post_clear_flag(request, ctx):
     key = body["key"]
     if not isinstance(key, str) or KEY_PATTERN.fullmatch(key) is None:
         return _reject(400, "bad-key")
-    entries = _read_sources(ctx, BUILD_SOURCES_FILE)
-    if entries is None or key not in {entry["key"] for entry in entries}:
-        return _reject(404, "unknown-key")
-    flags = _read_flags(ctx)
+    try:
+        entries = await _read_sources(ctx, build=True)
+        if entries is None or key not in {entry["key"] for entry in entries}:
+            return _reject(404, "unknown-key")
+        flags = await _read_flags(ctx)
+    except _Unreadable:
+        return _unreadable_reply()
     if key not in flags:
         return _reply({"cleared": False})
     del flags[key]
     try:
-        _write_flags(ctx, flags)
-    except Refused:
+        await asyncio.to_thread(_write_flags, ctx, flags)
+    except (Refused, Absent):
         log_refusal(ctx)
         return _reject(500, "write-failed")
     return _reply({"cleared": True})

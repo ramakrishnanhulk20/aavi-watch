@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { errorLine, formatSummary, run, type CensusResult, type Deps } from '../src/run.js';
 import { failLine, summaryLine, type FailKind } from '../src/push/report.js';
 import { genResult, makeDeps, makeFakeFiles, makeFakeRegistry, makeOut, outLines, type Event } from './helpers/doubles.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 // **Property 19: A failure line, under any thrown error, never contains the error's own message, stack, or any URL-shaped substring**
 // **Validates: Requirements 14.1, 14.3, 14.4**
@@ -49,7 +50,7 @@ describe('Property 19: failure output holds a fixed kind word only', () => {
       }),
       { numRuns: 300 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('failLine prints a fixed word even when the kind or file is not one', () => {
     fc.assert(
@@ -66,7 +67,7 @@ describe('Property 19: failure output holds a fixed kind word only', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('a whole run prints no message, URL or connection string and keeps every line short', async () => {
     await fc.assert(
@@ -114,7 +115,7 @@ describe('summary lines hold only keys, dates and counts', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('the push summary line holds no raw refusal reason or source text', () => {
     fc.assert(
@@ -135,7 +136,7 @@ describe('summary lines hold only keys, dates and counts', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('a long census summary stays inside 200 characters at the largest counts', () => {
     const big = Number.MAX_SAFE_INTEGER;

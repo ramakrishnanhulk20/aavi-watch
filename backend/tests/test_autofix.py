@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from backend import autofix
+from backend import autofix, lease
 from backend.tests.autofix_fakes import (
     FakeClock,
     FakeSleep,
@@ -31,7 +31,7 @@ FIXED_WORDS = {("setup-failed",), ("round-failed",), ("record-failed",)}
 
 
 def flag(since, new_hash="h1"):
-    return {"since": since, "oldHash": "h0", "newHash": new_hash, "added": [], "removed": [], "changedTypes": []}
+    return {"since": since, "oldHash": "h0", "newHash": new_hash, "added": ["f"], "removed": [], "changedTypes": []}
 
 
 class AutofixCase(unittest.IsolatedAsyncioTestCase):
@@ -73,7 +73,13 @@ class AutofixCase(unittest.IsolatedAsyncioTestCase):
             write_runs(ctx, runs)
 
     async def rounds(self, ctx, count):
-        return [await autofix.run_round(ctx, self.clock(), self.memory) for _ in range(count)]
+        results = []
+        for _ in range(count):
+            results.append(await autofix.run_round(ctx, self.clock(), self.memory))
+            if results[-1] == "started":
+                # Crew sets a status when the run ends, which lets the next Round free the lease.
+                ctx.cron.finish("job-1", "ok")
+        return results
 
 
 class JobSetupTests(AutofixCase):
@@ -108,7 +114,9 @@ class JobSetupTests(AutofixCase):
         self.assertEqual(job["project_path"], "/home/ubuntu/aavi-onboard")
         self.assertIs(job["enabled"], False)
         self.assertTrue(ctx.cron.update_calls)
-        self.assertEqual(ctx.cron.update_calls[0]["fields"], {"project_path": autofix.FIX_FOLDER})
+        self.assertEqual(
+            ctx.cron.update_calls[0]["fields"], {"project_path": autofix.FIX_FOLDER, "minimal_context": True}
+        )
         for call in ctx.cron.update_calls:
             self.assertNotIn("enabled", call["fields"])
             self.assertNotIn("user_paused", call["fields"])
@@ -150,7 +158,7 @@ class SelectionTests(AutofixCase):
         self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z"), "beta": flag("2025-03-02T00:00:00Z")})
         results = await self.rounds(ctx, 2)
         self.assertEqual(results, ["started", "started"])
-        self.assertEqual(ctx.cron.started_messages(), ["FIX alpha", "FIX beta"])
+        self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message("alpha"), autofix.fix_message("beta")])
         self.assertEqual(
             [name for name, _ in ctx.cron.calls],
             ["update", "run", "update", "run"],
@@ -158,8 +166,8 @@ class SelectionTests(AutofixCase):
         self.assertEqual(
             [call["fields"] for call in ctx.cron.update_calls],
             [
-                {"message": "FIX alpha", "project_path": autofix.FIX_FOLDER},
-                {"message": "FIX beta", "project_path": autofix.FIX_FOLDER},
+                {"message": autofix.fix_message("alpha"), "project_path": autofix.FIX_FOLDER},
+                {"message": autofix.fix_message("beta"), "project_path": autofix.FIX_FOLDER},
             ],
         )
 
@@ -218,11 +226,11 @@ class SelectionTests(AutofixCase):
         keys = ["aa", "bb", "cc", "dd"]
         self.seed(ctx, {key: flag("2025-03-0%dT00:00:00Z" % (i + 1)) for i, key in enumerate(keys)})
         self.assertEqual(await self.rounds(ctx, 5), ["started"] * 3 + ["idle"] * 2)
-        self.assertEqual(ctx.cron.started_messages(), ["FIX aa", "FIX bb", "FIX cc"])
+        self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message(k) for k in ("aa", "bb", "cc")])
         # The next UTC day counts afresh.
         self.clock.set("2025-03-05T00:00:01Z")
         self.assertEqual(await self.rounds(ctx, 1), ["started"])
-        self.assertEqual(ctx.cron.started_messages()[-1], "FIX dd")
+        self.assertEqual(ctx.cron.started_messages()[-1], autofix.fix_message("dd"))
 
     async def test_owner_lines_fill_part_of_the_day_cap(self):
         ctx = self.ctx(jobs=[fix_job()])
@@ -233,7 +241,7 @@ class SelectionTests(AutofixCase):
         ]
         self.seed(ctx, {"aa": flag("2025-03-01T00:00:00Z"), "bb": flag("2025-03-02T00:00:00Z")}, runs=runs)
         self.assertEqual(await self.rounds(ctx, 3), ["started", "idle", "idle"])
-        self.assertEqual(ctx.cron.started_messages(), ["FIX aa"])
+        self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message("aa")])
 
     async def test_owner_lines_that_fill_the_cap_block_all_starts(self):
         ctx = self.ctx(jobs=[fix_job()])
@@ -252,17 +260,19 @@ class SelectionTests(AutofixCase):
         self.seed(ctx, flags, keys=bad + ["good"])
         results = await self.rounds(ctx, 4)
         self.assertEqual(results, ["started", "idle", "idle", "idle"])
-        self.assertEqual(ctx.cron.started_messages(), ["FIX good"])
+        self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message("good")])
 
-    async def test_false_is_retried_next_round_with_no_record(self):
+    async def test_false_keeps_the_lease_and_is_retried_after_it_expires(self):
         ctx = self.ctx(jobs=[fix_job()], run_script=[False])
         self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z")})
         self.assertEqual(await self.rounds(ctx, 1), ["retry"])
         self.assertFalse(os.path.exists(os.path.join(state_dir(ctx), "autofix.json")))
         self.assertEqual(read_runs(ctx), [])
         self.assertEqual(self.memory, {})
+        self.assertEqual(await self.rounds(ctx, 1), ["idle"])
+        self.clock.advance(lease.LEASE_TERM)
         self.assertEqual(await self.rounds(ctx, 1), ["started"])
-        self.assertEqual(ctx.cron.started_messages(), ["FIX alpha", "FIX alpha"])
+        self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message("alpha")] * 2)
         self.assertEqual(len(read_runs(ctx)), 1)
 
     async def test_damaged_inputs_give_no_start(self):
@@ -341,18 +351,19 @@ class LoopTests(AutofixCase):
         await self.sleep.until_waiting()
         self.assertEqual(ctx.logger.messages, [("round-failed",)])
         await self.sleep.step()
-        self.assertEqual(ctx.cron.started_messages(), ["FIX alpha", "FIX alpha"])
+        self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message("alpha")] * 2)
         self.assertEqual(len(read_runs(ctx)), 1)
         for message in ctx.logger.messages:
             self.assertIn(message, FIXED_WORDS)
         self.assertEqual(self.sleep.intervals, [autofix.ROUND_SECS, autofix.ROUND_SECS])
 
-    async def test_false_is_retried_by_the_loop(self):
+    async def test_false_is_retried_by_the_loop_after_the_lease_expires(self):
         ctx = self.ctx(jobs=[fix_job()], run_script=[False])
         self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z")})
         await autofix.on_startup(ctx)
         await self.sleep.until_waiting()
         self.assertEqual(read_runs(ctx), [])
+        self.clock.advance(lease.LEASE_TERM)
         await self.sleep.step()
         self.assertEqual(len(read_runs(ctx)), 1)
 
@@ -374,7 +385,7 @@ class LoopTests(AutofixCase):
         await autofix.on_startup(ctx)
         self.assertIs(autofix._task, first)
         await self.sleep.until_waiting()
-        self.assertEqual(ctx.cron.started_messages(), ["FIX aa"])
+        self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message("aa")])
         self.assertEqual(len(self.sleep.intervals), 1)
 
     async def test_concurrent_startups_make_one_job_and_one_task(self):

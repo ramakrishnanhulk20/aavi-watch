@@ -20,7 +20,7 @@ describe("app.json manifest", () => {
 
   it("has the specified scalar values", () => {
     expect(m.name).toBe("aavi-watch");
-    expect(m.version).toBe("0.5.0");
+    expect(m.version).toBe("0.6.0");
     expect(m.displayName).toBe("Aavi Watch");
     expect(m.description).toBe(
       "Keeps a dated daily count of every covered city's lead water line records, so a falling unknown count shows up.",
@@ -91,7 +91,7 @@ describe("package.json", () => {
   });
 
   it("pins @aavi/sources to the vendored tarball", () => {
-    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.11.2.tgz");
+    expect(deps["@aavi/sources"]).toBe("file:vendor/aavi-sources-0.12.0.tgz");
   });
 
   it("uses exact versions for every dependency", () => {

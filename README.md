@@ -1,10 +1,15 @@
 # aavi-watch
 
-Once a day, on a Linux server running Kiro Crew 0.12.2, aavi-watch records a dated count of Detroit's lead water line records. It is a plain command, so it spends no model credits.
+This is version 0.6.0 of aavi-watch. It needs Kiro Crew 0.13.1 or newer.
+
+Once a day, on a Linux server running Kiro Crew, aavi-watch records a dated count of lead water line records for each of the ten sources it covers. It is a plain command, so it spends no model credits.
 
 ## Install
 
 1. Copy this repository folder to the Linux server that runs Kiro Crew.
+
+   Run these as the user Kiro Crew runs as. If that user cannot log in, use the long form in ops/README.md.
+
 2. Run `kirocrew app install <folder>`.
 3. In the Crew dashboard, open Apps, choose aavi-watch, click Enable, and accept the prompt to trust this app alone (`kirocrew app enable` refuses an app that is not trusted yet).
 4. Run `kirocrew cron list` to see the daily-census job.
@@ -37,3 +42,27 @@ A flag stays up until the owner clears it on the dashboard. An agent run does no
 The agent's job stays disabled. It never fires on a schedule. Only the backend check or the owner starts it.
 
 After you change the hook code, restart the gateway. The old code keeps running until you do.
+
+### The Lease
+
+Only one agent session may run at a time. To keep that rule, a session first writes a small file called the Lease. The Lease says who started the session, for which source, and when. It runs out 65 minutes after it starts. While a Lease is live, no other session can start. A Lease that has run out can be replaced.
+
+### The End_Line
+
+When an agent run finishes, the App's backend adds one line to the run counter. This is the End_Line. It records the time, the source, the status and the start time of the run. The backend then frees the Lease. The End_Line counts toward the three runs a day, on the UTC day of the run's start time, and a run with several records counts once. The status in an End_Line can be the previous run's value, because Crew gives the App no status for a single run, so the outcome of a fix run is its pull request.
+
+### Starting the onboarding script
+
+To start an agent run by hand, work as root from the admin account, because `ubuntu` has no sudo and never logs in. Change to the app's folder, then run the script with the source key after its name. Root can enter `/home/ubuntu` even though its mode is 0750.
+
+```sh
+sudo -s
+cd /home/ubuntu/.kiro/crew/apps/aavi-watch
+sudo -u ubuntu -H env -i HOME=/home/ubuntu PATH=/usr/bin:/bin /bin/sh scripts/onboard.sh FIX <key>
+```
+
+Do not start it through a login shell. A login shell runs start-up files from the home folder, and the script must start with only the settings on its command line.
+
+## Server hardening
+
+Four settings outside the App close gaps in Crew's sandbox: blocked private network addresses, no root access for the Crew user, a read-only app folder, and persistent memory off. They are in [ops/server/README.md](ops/server/README.md).

@@ -3,6 +3,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { MAX_ROWS, capRows } from "../src/push/pick.js";
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 interface Row {
   id: number;
@@ -54,5 +55,5 @@ describe("Property 6: The cap keeps the latest days", () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 });

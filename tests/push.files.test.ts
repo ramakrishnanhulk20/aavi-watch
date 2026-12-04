@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 import {
   DEFAULT_CREDENTIAL,
   type RunContext,
@@ -172,4 +173,4 @@ describe('push input files', () => {
       expect(r.code).toBe(1);
     });
   });
-});
+}, PROCESS_TEST_TIMEOUT);

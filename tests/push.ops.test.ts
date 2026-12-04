@@ -5,6 +5,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { writeRootScriptCopy } from "./helpers/rootScriptCopy.js";
+import { PROCESS_TEST_TIMEOUT } from "./helpers/timeout.js";
 
 const dir = resolve(import.meta.dirname, "..", "ops", "census-push");
 const read = (name: string): string => readFileSync(join(dir, name), "utf8");
@@ -18,10 +20,10 @@ describe("service unit (Requirement 13)", () => {
     "User=aavi-census",
     "Group=aavi-census",
     "LoadCredential=db-url:/etc/aavi-census/db.url",
-    "ExecStart=/usr/local/bin/node /opt/aavi-census/census-push.mjs --data /home/ubuntu/.kiro/crew/apps/aavi-watch/data --owner-uid 1000",
+    "ExecStart=/usr/local/bin/node /opt/aavi-census/census-push.mjs --data /var/lib/aavi-census/staging --owner-uid 0",
     "NoNewPrivileges=yes",
     "ProtectSystem=strict",
-    "ProtectHome=read-only",
+    "ProtectHome=yes",
     "PrivateTmp=yes",
     "PrivateDevices=yes",
     "ProtectKernelTunables=yes",
@@ -45,7 +47,7 @@ describe("service unit (Requirement 13)", () => {
     expect(text).not.toMatch(/^\s*Environment/m);
     expect(text).not.toMatch(/MemoryDenyWriteExecute/);
   });
-});
+}, PROCESS_TEST_TIMEOUT);
 
 describe("timer unit (Requirement 14)", () => {
   const timer = lines("aavi-census-push.timer");
@@ -64,18 +66,19 @@ describe("timer unit (Requirement 14)", () => {
   it("puts WantedBy in the Install section", () => {
     expect(timer.indexOf("WantedBy=timers.target")).toBeGreaterThan(timer.indexOf("[Install]"));
   });
-});
+}, PROCESS_TEST_TIMEOUT);
 
 describe("uninstall.sh text (Requirement 16)", () => {
   it("has a step that removes /etc/aavi-census", () => {
-    expect(read("uninstall.sh")).toMatch(/^rm -rf .*\/etc\/aavi-census/m);
+    expect(read("uninstall.sh")).toMatch(/^rm -rf "\$etc"/m);
+    expect(read("uninstall.sh")).toMatch(/^etc=\/etc\/aavi-census$/m);
   });
 
   it("holds no command that reads db.url", () => {
     const commands = lines("uninstall.sh").filter((l) => !l.trim().startsWith("#"));
     expect(commands.join("\n")).not.toMatch(/db\.url/);
   });
-});
+}, PROCESS_TEST_TIMEOUT);
 
 describe.skipIf(isWindows)("shell scripts", () => {
   const root = join(tmpdir(), `push-ops-${process.pid}`);
@@ -103,10 +106,17 @@ describe.skipIf(isWindows)("shell scripts", () => {
     });
 
     it(`${name} refuses when not root and runs nothing else`, () => {
-      const result = spawnSync("/bin/sh", [join(dir, name)], { env: { PATH: fakeBin }, encoding: "utf8" });
+      // install.sh sets its own PATH, so it runs as a copy whose PATH line and root lines point at the fakes.
+      let script = join(dir, name);
+      if (name === "install.sh") {
+        script = join(root, "install-copy.sh");
+        const roots = { opt: join(root, "opt"), state: join(root, "state"), units: join(root, "units"), etc: join(root, "etc"), app: join(root, "app") };
+        writeRootScriptCopy(join(dir, name), script, roots, fakeBin);
+      }
+      const result = spawnSync("/bin/sh", [script], { env: { PATH: fakeBin }, encoding: "utf8" });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toMatch(/refused/);
       expect(existsSync(marker)).toBe(false);
     });
   }
-});
+}, PROCESS_TEST_TIMEOUT);

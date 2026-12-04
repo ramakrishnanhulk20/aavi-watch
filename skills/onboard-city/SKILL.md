@@ -26,6 +26,7 @@ Follow these in order.
    - For a city utility, take `placeGeoids` from the `Incorporated Places` result.
    - For a utility that serves a whole county or a whole state, use `countyGeoids` or no list, and give the spec a `cityField` or a `zipField`.
    - Keep the codes you read and the matched address from the response, to write into the run record in step 8.
+3b. Once the spec's fields are final, and before the gate in step 4, run `npm run fingerprint -- <key>` from `packages/sources` in the clone. Write the value it prints into the `fieldsHash` field of `packages/sources/sources/<key>.json`. The value is 64 characters long. If you change the fields again later, run this step again.
 4. From `packages/sources`, run these in order: `npm ci`, `npm run record-fixtures -- <key>`, `npm run gate -- <key>`, `npm test`. Every one must exit successfully before you go on.
 5. If the gate or a test fails, fix only the spec file and its fixtures. Try at most 3 rounds. If it still fails after 3 rounds, stop, write a failed run record (step 8), and do not open a pull request.
 6. Commit only `packages/sources/sources/<key>.json` and `packages/sources/test/fixtures/<key>/`, under the bot identity already set up in this clone. Push with exactly `git push -u origin <branch>`, where `<branch>` is your own branch. Never push any other branch.

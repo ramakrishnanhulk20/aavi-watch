@@ -1,5 +1,5 @@
-// Covers Property 18: the differs line carries the later-ok marker if and only if a stored row with
-// status ok and a later taken_at exists, and a differing row is never changed.
+// Covers Property 18: a differing stored row is reported, an equal one is not, no stored value
+// adds a later-ok label, and a differing row is never changed.
 // Does not cover the example cases or the missing-key error.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -95,14 +95,12 @@ describe('differing rows (Property 18)', () => {
           { db },
         );
 
-        const storedAt = Date.parse(String(stored[def.columns.indexOf('taken_at')]));
-        const laterOk =
-          stored[def.columns.indexOf('status')] === 'ok' && storedAt > Date.parse(takenAt);
+        // The file holds one line, so it has no failure before a success and no label is printed,
+        // whatever the stored row holds.
         const reports = r.out.filter((l) => l.startsWith('differs '));
-        expect(reports).toEqual(s.differ ? [`differs ${source} ${day}${laterOk ? ' later-ok' : ''}`] : []);
-        for (const report of reports) expect(report.split(' ')).toHaveLength(laterOk ? 4 : 3);
-        // The extra read is only asked for when a row differs.
-        expect(db.queries.filter((q) => q.text.startsWith('SELECT 1 ')).length).toBe(s.differ ? 1 : 0);
+        expect(reports).toEqual(s.differ ? [`differs ${source} ${day}`] : []);
+        for (const report of reports) expect(report.split(' ')).toHaveLength(3);
+        expect(db.queries.filter((q) => q.text.startsWith('SELECT 1 ')).length).toBe(0);
         expect(r.out.some((l) => /\bdiffers 1\b/.test(l))).toBe(s.differ);
         expect(r.code).toBe(0);
         for (const q of db.queries) expect(/^(INSERT|SELECT) /.test(q.text)).toBe(true);

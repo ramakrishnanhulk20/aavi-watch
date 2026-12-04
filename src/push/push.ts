@@ -2,14 +2,16 @@ import { join } from 'node:path';
 import { parseArgs } from './args.js';
 import type { ClientConfig } from './credential.js';
 import { clientConfig, readConnectionString } from './credential.js';
-import { MAX_LINE, splitLines } from './lines.js';
+import { DROPPED_FILE, readDropped } from './dropped.js';
+import { MAX_LINE, laterOkDays, splitLines } from './lines.js';
+import type { CensusLine } from './lines.js';
 import { capRows } from './pick.js';
 import { differsLine, failLine, fileRefusedLine, summaryLine } from './report.js';
 import type { FailKind, TableStats } from './report.js';
 import { CENSUS, FIELDS } from './rows.js';
 import type { TableSpec } from './rows.js';
 import { readInput } from './safeFile.js';
-import { insertRows, laterSuccessExists, readBack, reasonCodeOf, rowKey, sameRow } from './store.js';
+import { insertRows, readBack, reasonCodeOf, rowKey, sameRow } from './store.js';
 import type { DbClient, RefusedSource } from './store.js';
 
 export interface PushDeps {
@@ -24,6 +26,7 @@ interface Prepared<R> {
   spec: TableSpec<R>;
   stats: TableStats;
   rows: R[];
+  laterOk: Set<string>;
 }
 
 const bump = (counts: Record<string, number>, reason: string): void => {
@@ -47,6 +50,7 @@ async function prepare<R>(
   stats.pending = split.pending;
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   const accepted: string[] = [];
+  const fileLines: CensusLine[] = [];
   for (const raw of split.lines) {
     stats.lines += 1;
     if (raw.length > MAX_LINE) {
@@ -61,12 +65,18 @@ async function prepare<R>(
       continue;
     }
     const parsed = spec.parse(text);
-    if (parsed.ok) accepted.push(text);
-    else bump(stats.refused, parsed.reason);
+    if (parsed.ok) {
+      accepted.push(text);
+      const { source, day } = spec.keyOf(parsed.row);
+      const status = (parsed.row as { status?: unknown }).status;
+      fileLines.push({ source, day, status: typeof status === 'string' ? status : null });
+    } else {
+      bump(stats.refused, parsed.reason);
+    }
   }
   const { kept, capped } = capRows(spec.pick(accepted), spec.keyOf);
   stats.capped = capped;
-  return { spec, stats, rows: kept };
+  return { spec, stats, rows: kept, laterOk: laterOkDays(fileLines) };
 }
 
 function groupBySource<R>(spec: TableSpec<R>, rows: R[]): Map<string, R[]> {
@@ -99,10 +109,7 @@ async function store<R>(db: DbClient, p: Prepared<R>, out: (line: string) => voi
           missing = true;
         } else if (!sameRow(spec, row, found)) {
           stats.differs += 1;
-          const takenAt = (row as { takenAt?: unknown }).takenAt;
-          const later =
-            typeof takenAt === 'string' && (await laterSuccessExists(db, spec, key, takenAt));
-          const line = differsLine(key.source, key.day, later);
+          const line = differsLine(key.source, key.day, p.laterOk);
           if (line !== null) out(line);
         }
       }
@@ -138,6 +145,8 @@ export async function runPush(deps: PushDeps): Promise<number> {
     if (config === null) return fail('bad-credential');
 
     let code = 0;
+    const dropped = await readDropped(join(args.data, DROPPED_FILE), args.ownerUid);
+    if (dropped.unreadable) out('dropped-unreadable');
     const tables: Prepared<unknown>[] = [];
     for (const spec of [CENSUS, FIELDS] as TableSpec<unknown>[]) {
       try {
@@ -159,7 +168,7 @@ export async function runPush(deps: PushDeps): Promise<number> {
     try {
       for (const table of tables) {
         if ((await store(db, table, out)).length > 0) code = 1;
-        out(summaryLine(table.spec.file, table.stats));
+        out(summaryLine(table.spec.file, table.stats, dropped.counts));
       }
     } finally {
       await db.end().catch(() => {});

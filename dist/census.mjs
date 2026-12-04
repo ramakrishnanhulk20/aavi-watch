@@ -4,6 +4,81 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// node_modules/@aavi/sources/dist/src/address.js
+function trimEdges(text) {
+  const isEdge = (c) => c === " " || c === "	" || c === "\r" || c === "\n";
+  let start = 0;
+  let end = text.length;
+  while (start < end && isEdge(text[start]))
+    start++;
+  while (end > start && isEdge(text[end - 1]))
+    end--;
+  return text.slice(start, end);
+}
+function asciiUpper(s) {
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    out += code >= 97 && code <= 122 ? String.fromCharCode(code - 32) : s[i];
+  }
+  return out;
+}
+function nonEmptyString(value) {
+  return typeof value === "string" && value.length > 0;
+}
+function rowAddress(spec, row) {
+  if (spec.addressPattern === "split") {
+    if (spec.houseNumberField === void 0)
+      return null;
+    const number = row[spec.houseNumberField];
+    const street = row[spec.addressField];
+    if (typeof number !== "string" || typeof street !== "string")
+      return null;
+    const trimmedNumber = trimEdges(number);
+    const trimmedStreet = trimEdges(street);
+    if (trimmedNumber === "" || trimmedStreet === "")
+      return null;
+    if (spec.fractionField === void 0)
+      return `${trimmedNumber} ${trimmedStreet}`;
+    const fraction = row[spec.fractionField];
+    if (fraction === null || fraction === void 0)
+      return `${trimmedNumber} ${trimmedStreet}`;
+    if (typeof fraction !== "string")
+      return null;
+    const trimmedFraction = trimEdges(fraction);
+    if (trimmedFraction === "")
+      return `${trimmedNumber} ${trimmedStreet}`;
+    return `${trimmedNumber} ${trimmedFraction} ${trimmedStreet}`;
+  }
+  const address = row[spec.addressField];
+  return nonEmptyString(address) ? address : null;
+}
+
+// node_modules/@aavi/sources/dist/src/leadWord.js
+var DENIALS = /* @__PURE__ */ new Set([
+  "NON",
+  "NOT",
+  "NO",
+  "UNLIKELY",
+  "UNLILKELY"
+]);
+var GALVANIZED_WORD = /^(?:[GC]ALA?V[A-Z]*|GIP|GSLRR)$/;
+function wordsOf(key) {
+  const text = asciiUpper(engineKeyFor(key) ?? "");
+  return text.match(/[A-Z]+|[0-9]+/g) ?? [];
+}
+function namesLead(key) {
+  const words = wordsOf(key);
+  return words.some((w, i) => (w === "LEAD" || w === "PB") && !(i > 0 && DENIALS.has(words[i - 1])));
+}
+var HEDGES = /* @__PURE__ */ new Set(["LIKELY", "COULD", "UNKNOWN"]);
+function hedgedLead(key) {
+  return namesLead(key) && wordsOf(key).some((w) => HEDGES.has(w));
+}
+function namesGalvanized(key) {
+  return wordsOf(key).some((w) => GALVANIZED_WORD.test(w));
+}
+
 // node_modules/@aavi/sources/dist/src/classify.js
 var SEVERITY_ORDER = [
   "lead",
@@ -80,12 +155,26 @@ function readPart(row, part, role) {
   const raw = readField(row, part.field);
   return { field: part.field, role, raw, class: readValue(raw, part.classMap) };
 }
-function applyRaise(base, raise) {
+function raiseFromText(raw) {
+  const key = engineKeyFor(raw);
+  if (key === null)
+    return null;
+  if (hedgedLead(key))
+    return "unknown";
+  if (namesLead(key))
+    return "lead";
+  if (namesGalvanized(key))
+    return "galvanized-requiring-replacement";
+  return null;
+}
+function applyRaise(base, raise, hedged) {
   if (raise.includes("lead"))
     return "lead";
   if (base === "unknown" && raise.includes("galvanized-requiring-replacement")) {
     return "galvanized-requiring-replacement";
   }
+  if (hedged && base === "non-lead")
+    return "unknown";
   return base;
 }
 function readSide(row, side) {
@@ -95,13 +184,23 @@ function readSide(row, side) {
   const raise = (side.raiseOnly ?? []).map((p) => readPart(row, p, "raise-only"));
   if (!official && raise.length === 0)
     return void 0;
-  return { official, raise };
+  const raiseClasses = [];
+  let hedged = false;
+  raise.forEach((part) => {
+    raiseClasses.push(part.class);
+    const fromText = raiseFromText(part.raw);
+    if (fromText === "unknown")
+      hedged = true;
+    else if (fromText !== null)
+      raiseClasses.push(fromText);
+  });
+  return { official, raise, raiseClasses, hedged };
 }
 function sideResult(side) {
   if (!side)
     return "not-published";
-  const raiseClasses = side.raise.map((p) => p.class);
-  const cls = side.official ? applyRaise(side.official.class, raiseClasses) : null;
+  const raiseClasses = side.raiseClasses;
+  const cls = side.official ? applyRaise(side.official.class, raiseClasses, side.hedged) : null;
   const parts = side.official ? [side.official, ...side.raise] : side.raise;
   return { class: cls, parts };
 }
@@ -125,10 +224,11 @@ function classifyRecord(row, spec) {
   if (officials.length === 0) {
     throw new Error("classifyRecord needs at least one official part");
   }
-  const raise = [...util?.raise ?? [], ...home?.raise ?? []].map((p) => p.class);
+  const raise = [...util?.raiseClasses ?? [], ...home?.raiseClasses ?? []];
   const base = overallClass(officials);
+  const hedged = Boolean(util?.hedged || home?.hedged);
   return {
-    overall: applyRaise(base, raise),
+    overall: applyRaise(base, raise, hedged),
     base,
     wholeLine: whole ?? "not-published",
     utilitySide: sideResult(util),
@@ -160,48 +260,6 @@ __export(arcgis_exports, {
   rowAtUrl: () => rowAtUrl,
   rowByIdUrl: () => rowByIdUrl
 });
-
-// node_modules/@aavi/sources/dist/src/address.js
-function trimEdges(text) {
-  const isEdge = (c) => c === " " || c === "	" || c === "\r" || c === "\n";
-  let start = 0;
-  let end = text.length;
-  while (start < end && isEdge(text[start]))
-    start++;
-  while (end > start && isEdge(text[end - 1]))
-    end--;
-  return text.slice(start, end);
-}
-function nonEmptyString(value) {
-  return typeof value === "string" && value.length > 0;
-}
-function rowAddress(spec, row) {
-  if (spec.addressPattern === "split") {
-    if (spec.houseNumberField === void 0)
-      return null;
-    const number = row[spec.houseNumberField];
-    const street = row[spec.addressField];
-    if (typeof number !== "string" || typeof street !== "string")
-      return null;
-    const trimmedNumber = trimEdges(number);
-    const trimmedStreet = trimEdges(street);
-    if (trimmedNumber === "" || trimmedStreet === "")
-      return null;
-    if (spec.fractionField === void 0)
-      return `${trimmedNumber} ${trimmedStreet}`;
-    const fraction = row[spec.fractionField];
-    if (fraction === null || fraction === void 0)
-      return `${trimmedNumber} ${trimmedStreet}`;
-    if (typeof fraction !== "string")
-      return null;
-    const trimmedFraction = trimEdges(fraction);
-    if (trimmedFraction === "")
-      return `${trimmedNumber} ${trimmedStreet}`;
-    return `${trimmedNumber} ${trimmedFraction} ${trimmedStreet}`;
-  }
-  const address = row[spec.addressField];
-  return nonEmptyString(address) ? address : null;
-}
 
 // node_modules/@aavi/sources/dist/src/quote.js
 var ROW_ID = /^row-[a-z0-9]{4}(?:[-._~][a-z0-9]{4}){2}$/;
@@ -402,16 +460,18 @@ function byCodePoint(a, b) {
 function codesOf(domain) {
   if (!isObject(domain) || domain.type !== "codedValue" || !Array.isArray(domain.codedValues))
     return void 0;
-  const codes = [];
+  const byCode = /* @__PURE__ */ new Map();
   for (const value of domain.codedValues) {
     if (!isObject(value))
       return void 0;
     const code = value.code;
     if (typeof code !== "string" && typeof code !== "number")
       return void 0;
-    codes.push(String(code));
+    const key = String(code);
+    if (!byCode.has(key))
+      byCode.set(key, { code: key, label: typeof value.name === "string" ? value.name : "" });
   }
-  return [...new Set(codes)].sort(byCodePoint);
+  return [...byCode.values()].sort((a, b) => byCodePoint(a.code, b.code) || byCodePoint(a.label, b.label));
 }
 function fieldListUrl(spec) {
   return `${spec.endpoint}?f=json`;
@@ -439,6 +499,7 @@ __export(ckan_exports, {
   candidateUrl: () => candidateUrl2,
   completeRow: () => completeRow,
   countUrl: () => countUrl2,
+  fieldListPrefix: () => fieldListPrefix,
   fieldListUrl: () => fieldListUrl2,
   filterStyle: () => filterStyle2,
   groupedUrl: () => groupedUrl2,
@@ -456,6 +517,63 @@ __export(ckan_exports, {
   rowAtUrl: () => rowAtUrl2,
   rowByIdUrl: () => rowByIdUrl2
 });
+
+// node_modules/@aavi/sources/dist/src/parts.js
+function tableOfField(spec, field) {
+  if (spec.addressTable === void 0)
+    return "lead";
+  return field === spec.addressField || field === spec.houseNumberField || field === spec.zipField || field === spec.fractionField || field === spec.unitField || field === spec.cityField ? "address" : "lead";
+}
+var ADDRESS_PATHS = /* @__PURE__ */ new Set(["addressField", "cityField", "zipField", "houseNumberField", "fractionField", "unitField", "addressTable.key"]);
+function specFieldNames(spec) {
+  const out = [];
+  const add = (name, path, join2 = false) => {
+    const table = spec.addressTable !== void 0 && ADDRESS_PATHS.has(path) ? "address" : "lead";
+    out.push({ name, path, join: join2, table });
+  };
+  add(spec.addressField, "addressField");
+  if (spec.exclude)
+    add(spec.exclude.field, "exclude.field");
+  if (spec.asOf.kind === "row-field")
+    add(spec.asOf.field, "asOf.field");
+  if (spec.cityField !== void 0)
+    add(spec.cityField, "cityField");
+  if (spec.zipField !== void 0)
+    add(spec.zipField, "zipField");
+  if (spec.houseNumberField !== void 0)
+    add(spec.houseNumberField, "houseNumberField");
+  if (spec.fractionField !== void 0)
+    add(spec.fractionField, "fractionField");
+  if (spec.unitField !== void 0)
+    add(spec.unitField, "unitField");
+  for (const declared of declaredParts(spec))
+    add(declared.part.field, `${declared.path}.field`);
+  if (spec.addressTable !== void 0) {
+    add(spec.addressTable.key, "addressTable.key", true);
+    add(spec.addressTable.leadKey, "addressTable.leadKey", true);
+  }
+  return out;
+}
+function declaredParts(spec) {
+  const out = [];
+  if (spec.wholeLine) {
+    out.push({ path: "wholeLine", slot: "wholeLine", role: "official", part: spec.wholeLine });
+  }
+  for (const slot of ["utilitySide", "homeSide"]) {
+    const side = spec[slot];
+    if (!side)
+      continue;
+    if (side.official) {
+      out.push({ path: `${slot}.official`, slot, role: "official", part: side.official });
+    }
+    side.raiseOnly?.forEach((part, i) => {
+      out.push({ path: `${slot}.raiseOnly[${i}]`, slot, role: "raise-only", part });
+    });
+  }
+  return out;
+}
+
+// node_modules/@aavi/sources/dist/src/dialects/ckan.js
 var ROW_ID_COLUMN = "_id";
 function isObject2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -466,11 +584,14 @@ function leadColumn(field) {
 function addressColumn(field) {
   return `a."${field}"`;
 }
-function column(spec, field) {
+function fieldListPrefix(spec, field, table) {
   if (spec.addressTable === void 0)
-    return leadColumn(field);
-  const inAddressTable = field === spec.addressField || field === spec.houseNumberField || field === spec.zipField || field === spec.fractionField || field === spec.unitField || field === spec.cityField;
-  return inAddressTable ? addressColumn(field) : leadColumn(field);
+    return field;
+  const named = table ?? (field === spec.addressTable.key ? "address" : tableOfField(spec, field));
+  return named === "address" ? `a.${field}` : `l.${field}`;
+}
+function column(spec, field) {
+  return tableOfField(spec, field) === "address" ? addressColumn(field) : leadColumn(field);
 }
 function from(spec, joined) {
   const lead = `"${spec.resource ?? ""}" l`;
@@ -906,6 +1027,14 @@ function readFieldList3(_spec, bodies) {
   return { kind: "fields", fields };
 }
 
+// node_modules/@aavi/sources/dist/src/deadline.js
+function remaining(deadline, now = Date.now()) {
+  return Math.min(deadline.ms, Math.max(0, deadline.at - now));
+}
+function stepLimit(deadline, ownMs) {
+  return deadline === void 0 ? ownMs : Math.min(ownMs, remaining(deadline));
+}
+
 // node_modules/@aavi/sources/dist/src/net.js
 var TIMEOUT_MS = 1e4;
 var MAX_BODY_BYTES = 1048576;
@@ -996,12 +1125,15 @@ async function guardedFetch(url, deps = {}, timeoutMs = TIMEOUT_MS, headers) {
   let current = parseHttps(url);
   if (current === null)
     return { ok: false, reason: "scheme" };
+  const limit = stepLimit(deps.deadline, timeoutMs);
+  if (limit <= 0)
+    return { ok: false, reason: "timeout" };
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, timeoutMs);
+  }, limit);
   const aborted = new Promise((_resolve, reject) => {
     controller.signal.addEventListener("abort", () => reject(new Failure("timeout")), { once: true });
   });
@@ -1068,26 +1200,6 @@ async function guardedJson(url, deps = {}, timeoutMs = TIMEOUT_MS, headers) {
   } catch {
     return { ok: false, reason: "bad-json" };
   }
-}
-
-// node_modules/@aavi/sources/dist/src/parts.js
-function declaredParts(spec) {
-  const out = [];
-  if (spec.wholeLine) {
-    out.push({ path: "wholeLine", slot: "wholeLine", role: "official", part: spec.wholeLine });
-  }
-  for (const slot of ["utilitySide", "homeSide"]) {
-    const side = spec[slot];
-    if (!side)
-      continue;
-    if (side.official) {
-      out.push({ path: `${slot}.official`, slot, role: "official", part: side.official });
-    }
-    side.raiseOnly?.forEach((part, i) => {
-      out.push({ path: `${slot}.raiseOnly[${i}]`, slot, role: "raise-only", part });
-    });
-  }
-  return out;
 }
 
 // node_modules/@aavi/sources/dist/src/feed.js
@@ -1175,6 +1287,21 @@ function compareCodePoints(a, b) {
   }
   return x.length - y.length;
 }
+function isCodedValue(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return false;
+  const keys = Object.keys(value);
+  if (keys.length !== 2 || !keys.includes("code") || !keys.includes("label"))
+    return false;
+  const v = value;
+  return typeof v.code === "string" && typeof v.label === "string";
+}
+function copyCodedValue(value) {
+  return { code: value.code, label: value.label };
+}
+function compareCodedValues(a, b) {
+  return compareCodePoints(a.code, b.code) || compareCodePoints(a.label, b.label);
+}
 async function queryFieldList(spec, deps = {}) {
   const dialect = dialectFor(spec);
   const named = dialect.fieldListUrl(spec);
@@ -1205,8 +1332,8 @@ async function queryFieldList(spec, deps = {}) {
     seen.add(name);
     if (codes === void 0) {
       fields.push({ name, type });
-    } else if (Array.isArray(codes) && codes.every((c) => typeof c === "string")) {
-      fields.push({ name, type, codes: [...codes].sort(compareCodePoints) });
+    } else if (Array.isArray(codes) && codes.every(isCodedValue)) {
+      fields.push({ name, type, codes: codes.map(copyCodedValue).sort(compareCodedValues) });
     } else {
       return { kind: "failed", reason: "bad-shape" };
     }
@@ -1214,8 +1341,9 @@ async function queryFieldList(spec, deps = {}) {
   fields.sort((a, b) => compareCodePoints(a.name, b.name));
   return { kind: "fields", fields };
 }
+var FINGERPRINT_SCHEME = "fields-v2";
 function fieldFingerprint(fields) {
-  const entries = [...fields].sort((a, b) => compareCodePoints(a.name, b.name)).map((f) => [f.name, f.type, f.codes === void 0 ? null : [...f.codes].sort(compareCodePoints)]);
+  const entries = [...fields].sort((a, b) => compareCodePoints(a.name, b.name)).map((f) => [f.name, f.type, f.codes === void 0 ? null : [...f.codes].sort(compareCodedValues).map((c) => [c.code, c.label])]);
   return createHash("sha256").update(JSON.stringify(entries)).digest("hex");
 }
 var FIELD_LIST_WINDOW_MS = 15 * 60 * 1e3;
@@ -1480,23 +1608,10 @@ function checkDuplicateFields(spec) {
     }
     seen.set(name, path);
   };
-  note(spec.addressField, "addressField");
-  if (spec.exclude)
-    note(spec.exclude.field, "exclude.field");
-  if (spec.asOf.kind === "row-field")
-    note(spec.asOf.field, "asOf.field");
-  if (spec.cityField !== void 0)
-    note(spec.cityField, "cityField");
-  if (spec.zipField !== void 0)
-    note(spec.zipField, "zipField");
-  if (spec.houseNumberField !== void 0)
-    note(spec.houseNumberField, "houseNumberField");
-  if (spec.fractionField !== void 0)
-    note(spec.fractionField, "fractionField");
-  if (spec.unitField !== void 0)
-    note(spec.unitField, "unitField");
-  for (const declared of declaredParts(spec))
-    note(declared.part.field, `${declared.path}.field`);
+  for (const entry of specFieldNames(spec)) {
+    if (!entry.join)
+      note(entry.name, entry.path);
+  }
 }
 function assertValidSpec(spec) {
   if (!isPlainObject(spec))
@@ -1639,7 +1754,7 @@ function assertValidSpec(spec) {
 // node_modules/@aavi/sources/dist/package.json
 var package_default = {
   name: "@aavi/sources",
-  version: "0.11.2",
+  version: "0.12.0",
   type: "module",
   engines: {
     node: ">=22"
@@ -1650,6 +1765,10 @@ var package_default = {
     ".": {
       types: "./dist/src/index.d.ts",
       default: "./dist/src/index.js"
+    },
+    "./classify": {
+      types: "./dist/src/classify.d.ts",
+      default: "./dist/src/classify.js"
     },
     "./buildings": {
       types: "./dist/scripts/buildings.d.ts",
@@ -1803,7 +1922,7 @@ async function census(spec, deps = {}) {
 var detroit_default = {
   key: "detroit",
   order: 1,
-  fieldsHash: "bd4c416b682f60b50a8658957b1a47667d40f919a19f77480912717650dad5ad",
+  fieldsHash: "72e0455bb09af3ce43d76d02ca95d75a83f36dd0f0384d68b8647f1663aa7cde",
   testBuilding: {
     number: "2",
     typedStreet: "Woodward Ave",
@@ -1946,7 +2065,7 @@ var philadelphia_default = {
 var dallas_default = {
   key: "dallas",
   order: 4,
-  fieldsHash: "72bd3728feb66533da4f299683596ce690fa685e06e620a0c176dc5b26acf862",
+  fieldsHash: "af4d751ba327c56a0a017d5f90e57ea683b960cf6938155a9c0a9fbae08bb056",
   testBuilding: {
     number: "1500",
     typedStreet: "Marilla St",
@@ -1971,7 +2090,7 @@ var dallas_default = {
 var stlouis_default = {
   key: "stlouis",
   order: 5,
-  fieldsHash: "e61f65e5ea346f833c022434fce6a274db369617cd86d11eaa45d560d534b878",
+  fieldsHash: "75f6e16fc1de4b3d25bdce3a905507c50c2e5adaabe736c7eb73b2c959b56097",
   testBuilding: {
     number: "1200",
     typedStreet: "Market St",
@@ -2019,7 +2138,7 @@ var dc_default = {
 var akron_default = {
   key: "akron",
   order: 7,
-  fieldsHash: "8642b7eb3b27b7d6e5d1182f87accbf64c5ee3570f2977e004208d45ef496452",
+  fieldsHash: "8604ce5f5d3093827d532313d795fecb36e611477987146599cbdb86be3dc8a7",
   testBuilding: {
     number: "166",
     typedStreet: "S High St",
@@ -2519,7 +2638,7 @@ var nys_default = {
 var pittsburgh_default = {
   key: "pittsburgh",
   order: 9,
-  fieldsHash: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  fieldsHash: "357b2a1c39539cf854dd8c07b9dc4c51db278a873d53f950f67d43829599da15",
   testBuilding: {
     number: "414",
     typedStreet: "Grant St",
@@ -2661,6 +2780,15 @@ function specFor(key) {
 var detroitSpec = specFor("detroit");
 
 // node_modules/@aavi/sources/dist/src/censusRow.js
+var CENSUS_FAILURES = [
+  "feed-error",
+  "bad-json",
+  "transport-limit",
+  "bad-count",
+  "no-version",
+  "bad-spec",
+  "too-many-groups"
+];
 var CENSUS_TABLE = {
   name: "census_days",
   columns: [
@@ -2682,10 +2810,300 @@ var FIELDS_TABLE = {
   columns: ["source", "day", "taken_at", "status", "field_count", "fields_hash"]
 };
 var COUNT_COLUMNS = CENSUS_TABLE.columns.slice(7);
+var MAX_LINE_CHARS = 5e5;
 var EARLIEST_MS = Date.parse("2026-11-17T00:00:00.000Z");
 var FUTURE_SLACK_MS = 10 * 60 * 1e3;
+var VERSION = /^[0-9]+\.[0-9]+\.[0-9]+$/;
+var HASH = /^[0-9a-f]{64}$/;
+var ISO_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+var BASES = ["city class", "combined sides"];
+var SUCCESS_KEYS = ["source", "takenAt", "version", "basis", "total", "counts", "rawCounts"];
+var CENSUS_FAILURE_KEYS = ["source", "takenAt", "failure"];
+var FIELDS_SUCCESS_KEYS = ["source", "takenAt", "fields", "hash"];
 var STORED_CENSUS_KEYS = CENSUS_TABLE.columns;
 var STORED_FIELDS_KEYS = FIELDS_TABLE.columns;
+var LEGACY_VERSION = "0.1.0";
+function isBag(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+function get(bag, key) {
+  return Object.hasOwn(bag, key) ? bag[key] : void 0;
+}
+function keyProblem(bag, allowed, required) {
+  const keys = Object.keys(bag);
+  if (keys.some((k) => !allowed.includes(k)))
+    return "extra-key";
+  if (required.some((k) => !Object.hasOwn(bag, k)))
+    return "bad-shape";
+  return null;
+}
+function wholeCount(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+function isRegistered(source) {
+  return typeof source === "string" && specs.has(source);
+}
+function stampMs(value) {
+  if (value instanceof Date) {
+    const ms2 = value.getTime();
+    return Number.isFinite(ms2) ? ms2 : null;
+  }
+  if (typeof value !== "string" || value.length > 40 || !ISO_STAMP.test(value))
+    return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+function inWindow(ms, now) {
+  return ms >= EARLIEST_MS && ms <= now + FUTURE_SLACK_MS && dayOf(ms) <= dayOf(now);
+}
+function dayOf(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+function countsFrom(read, columns, total, parse) {
+  const whole = parse(total);
+  if (whole === null)
+    return null;
+  const counts = {};
+  let sum = 0;
+  for (let i = 0; i < SEVERITY_ORDER.length; i++) {
+    const n = parse(read(columns[i]));
+    if (n === null)
+      return null;
+    counts[SEVERITY_ORDER[i]] = n;
+    sum += n;
+  }
+  if (!Number.isSafeInteger(sum) || sum !== whole)
+    return null;
+  return { total: whole, counts };
+}
+function parseJsonObject(text) {
+  if (typeof text !== "string")
+    return "bad-shape";
+  if (text.length > MAX_LINE_CHARS)
+    return "too-long";
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return "bad-shape";
+  }
+  return isBag(value) ? value : "bad-shape";
+}
+function isCensusFailure(value) {
+  return typeof value === "string" && CENSUS_FAILURES.includes(value);
+}
+function parseCensusLine(text, now = Date.now()) {
+  const bag = parseJsonObject(text);
+  if (typeof bag === "string")
+    return bag;
+  if (Object.hasOwn(bag, "failure")) {
+    const problem2 = keyProblem(bag, CENSUS_FAILURE_KEYS, CENSUS_FAILURE_KEYS);
+    if (problem2)
+      return problem2;
+    const source2 = get(bag, "source");
+    if (!isRegistered(source2))
+      return "unknown-source";
+    const ms2 = stampMs(get(bag, "takenAt"));
+    if (ms2 === null || !inWindow(ms2, now))
+      return "bad-time";
+    const failure = get(bag, "failure");
+    if (!isCensusFailure(failure))
+      return "bad-shape";
+    return {
+      kind: "census",
+      source: source2,
+      day: dayOf(ms2),
+      takenAt: new Date(ms2).toISOString(),
+      status: failure,
+      version: null,
+      basis: null,
+      total: null,
+      counts: null
+    };
+  }
+  const hasBasis = Object.hasOwn(bag, "basis");
+  const problem = keyProblem(bag, SUCCESS_KEYS, SUCCESS_KEYS.filter((k) => k !== "basis"));
+  if (problem)
+    return problem;
+  const source = get(bag, "source");
+  if (!isRegistered(source))
+    return "unknown-source";
+  const ms = stampMs(get(bag, "takenAt"));
+  if (ms === null || !inWindow(ms, now))
+    return "bad-time";
+  const version = get(bag, "version");
+  if (typeof version !== "string" || !VERSION.test(version))
+    return "bad-version";
+  const basis = hasBasis ? get(bag, "basis") : null;
+  if (hasBasis) {
+    if (typeof basis !== "string" || !BASES.includes(basis))
+      return "bad-basis";
+  } else if (version !== LEGACY_VERSION) {
+    return "bad-shape";
+  }
+  const countBag = get(bag, "counts");
+  if (!isBag(countBag))
+    return "bad-shape";
+  const countKeys = Object.keys(countBag);
+  if (countKeys.length !== SEVERITY_ORDER.length || !SEVERITY_ORDER.every((k) => Object.hasOwn(countBag, k))) {
+    return "bad-shape";
+  }
+  if (!isBag(get(bag, "rawCounts")))
+    return "bad-shape";
+  const read = countsFrom((k) => get(countBag, k), SEVERITY_ORDER, get(bag, "total"), wholeCount);
+  if (!read)
+    return "bad-count";
+  return {
+    kind: "census",
+    source,
+    day: dayOf(ms),
+    takenAt: new Date(ms).toISOString(),
+    status: "ok",
+    version,
+    basis: hasBasis ? basis : null,
+    total: read.total,
+    counts: read.counts
+  };
+}
+function fieldEntriesOk(fields) {
+  if (!Array.isArray(fields))
+    return false;
+  if (fields.length < 1 || fields.length > MAX_FIELD_COUNT)
+    return false;
+  return fields.every((f) => {
+    if (!isBag(f))
+      return false;
+    if (typeof get(f, "name") !== "string" || typeof get(f, "type") !== "string")
+      return false;
+    const size = Object.keys(f).length;
+    if (size === 2)
+      return true;
+    return size === 3 && codesOk(get(f, "codes"));
+  });
+}
+function codesOk(codes) {
+  return Array.isArray(codes) && codes.length <= MAX_FIELD_COUNT && codes.every(codedValueOk);
+}
+function codedValueOk(value) {
+  if (!isBag(value) || Object.keys(value).length !== 2)
+    return false;
+  return typeof get(value, "code") === "string" && typeof get(value, "label") === "string";
+}
+function parseFieldsLine(text, now = Date.now()) {
+  const bag = parseJsonObject(text);
+  if (typeof bag === "string")
+    return bag;
+  if (Object.hasOwn(bag, "failure")) {
+    const problem2 = keyProblem(bag, CENSUS_FAILURE_KEYS, CENSUS_FAILURE_KEYS);
+    if (problem2)
+      return problem2;
+    const source2 = get(bag, "source");
+    if (!isRegistered(source2))
+      return "unknown-source";
+    const ms2 = stampMs(get(bag, "takenAt"));
+    if (ms2 === null || !inWindow(ms2, now))
+      return "bad-time";
+    if (get(bag, "failure") !== "field-list-failed")
+      return "bad-shape";
+    return {
+      kind: "fields",
+      source: source2,
+      day: dayOf(ms2),
+      takenAt: new Date(ms2).toISOString(),
+      status: "field-list-failed",
+      fieldCount: null,
+      fieldsHash: null
+    };
+  }
+  const problem = keyProblem(bag, FIELDS_SUCCESS_KEYS, FIELDS_SUCCESS_KEYS);
+  if (problem)
+    return problem;
+  const source = get(bag, "source");
+  if (!isRegistered(source))
+    return "unknown-source";
+  const ms = stampMs(get(bag, "takenAt"));
+  if (ms === null || !inWindow(ms, now))
+    return "bad-time";
+  const fields = get(bag, "fields");
+  const hash = get(bag, "hash");
+  if (typeof hash !== "string" || !HASH.test(hash))
+    return "bad-hash";
+  if (Array.isArray(fields) && (fields.length < 1 || fields.length > MAX_FIELD_COUNT))
+    return "bad-hash";
+  if (!fieldEntriesOk(fields))
+    return "bad-shape";
+  return {
+    kind: "fields",
+    source,
+    day: dayOf(ms),
+    takenAt: new Date(ms).toISOString(),
+    status: "ok",
+    fieldCount: fields.length,
+    fieldsHash: hash
+  };
+}
+function earlier(a, b) {
+  return Date.parse(a.takenAt) < Date.parse(b.takenAt);
+}
+function keepEarliest(rows) {
+  const best = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const key = `${row.source}
+${row.day}`;
+    const held = best.get(key);
+    if (held === void 0) {
+      best.set(key, row);
+      continue;
+    }
+    const rowOk = row.status === "ok";
+    const heldOk = held.status === "ok";
+    if (rowOk && !heldOk || rowOk === heldOk && earlier(row, held))
+      best.set(key, row);
+  }
+  return [...best.values()].sort((a, b) => a.source === b.source ? a.day < b.day ? -1 : a.day > b.day ? 1 : 0 : a.source < b.source ? -1 : 1);
+}
+function dayRows(lines, now = Date.now()) {
+  const census2 = [];
+  const fields = [];
+  for (const line of lines) {
+    const asCensus = parseCensusLine(line, now);
+    if (typeof asCensus !== "string") {
+      census2.push(asCensus);
+      continue;
+    }
+    const asFields = parseFieldsLine(line, now);
+    if (typeof asFields !== "string")
+      fields.push(asFields);
+  }
+  return { census: keepEarliest(census2), fields: keepEarliest(fields) };
+}
+
+// node_modules/@aavi/sources/dist/src/countDrops.js
+function countDrops(days) {
+  const drops = [];
+  const bases = /* @__PURE__ */ new Map();
+  for (const d of days) {
+    if (d.status !== "ok" || d.counts === null)
+      continue;
+    const base = bases.get(d.version);
+    if (base !== void 0) {
+      const fell = [];
+      for (const count of ["lead", "unknown"]) {
+        const before = base.counts[count];
+        const after = d.counts[count];
+        if (before > 0 && after * 10 < before * 9)
+          fell.push({ count, before, after });
+      }
+      if (fell.length > 0)
+        drops.push({ day: d.day, baseDay: base.day, fell });
+    }
+    bases.set(d.version, { ...d, counts: d.counts });
+  }
+  return drops;
+}
 
 // src/run.ts
 import { mkdir, open, readFile, rename, rm, stat, truncate, writeFile } from "node:fs/promises";
@@ -2695,32 +3113,81 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/fields.ts
-function byName(a, b) {
-  if (a.name < b.name) return -1;
-  if (a.name > b.name) return 1;
+var FIELDS_V1 = "fields-v1";
+function compareText(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
   return 0;
 }
+function byName(a, b) {
+  return compareText(a.name, b.name);
+}
+function codeOf(value) {
+  return typeof value === "string" ? value : value.code;
+}
+function holdsString(codes) {
+  return codes !== void 0 && codes.some((c) => typeof c === "string");
+}
+function setOf(keys) {
+  return [...new Set(keys)].sort(compareText);
+}
+function sameCodes(a, b) {
+  if (a === void 0 || b === void 0) return a === b;
+  const withLabels = !holdsString(a) && !holdsString(b);
+  const keyOf = (c) => withLabels && typeof c !== "string" ? JSON.stringify([c.code, c.label]) : codeOf(c);
+  return JSON.stringify(setOf(a.map(keyOf))) === JSON.stringify(setOf(b.map(keyOf)));
+}
 function diffFields(oldFields, newFields) {
-  const before = new Map(oldFields.map((f) => [f.name, f.type]));
-  const after = new Map(newFields.map((f) => [f.name, f.type]));
+  const before = new Map(oldFields.map((f) => [f.name, f]));
+  const after = new Map(newFields.map((f) => [f.name, f]));
   const added = [];
   const removed = [];
   const changedTypes = [];
-  for (const [name, type] of after) {
-    if (!before.has(name)) added.push(name);
-    else if (before.get(name) !== type) changedTypes.push(name);
+  const changedCodes = [];
+  for (const [name, field] of after) {
+    const old = before.get(name);
+    if (old === void 0) added.push(name);
+    else if (old.type !== field.type) changedTypes.push(name);
+    else if (!sameCodes(old.codes, field.codes)) changedCodes.push(name);
   }
   for (const name of before.keys()) {
     if (!after.has(name)) removed.push(name);
   }
-  return { added, removed, changedTypes };
+  return { added, removed, changedTypes, changedCodes };
+}
+function isEmptyDiff(d) {
+  return d.added.length === 0 && d.removed.length === 0 && d.changedTypes.length === 0 && d.changedCodes.length === 0;
+}
+function schemeOf(line) {
+  return line.fields.some((f) => holdsString(f.codes)) ? FIELDS_V1 : FINGERPRINT_SCHEME;
+}
+function common(fields) {
+  return [...fields].sort(byName).map((f) => f.codes === void 0 ? { name: f.name, type: f.type } : { name: f.name, type: f.type, codes: setOf(f.codes.map(codeOf)) });
+}
+function commonPart(a, b) {
+  return [common(a), common(b)];
+}
+function decideField(baseline, next, currentScheme) {
+  if (baseline === null) return { kind: "append" };
+  let diff;
+  if (schemeOf(baseline) === currentScheme) {
+    if (baseline.hash === next.hash) return { kind: "append" };
+    diff = diffFields(baseline.fields, next.fields);
+  } else {
+    const [before, after] = commonPart(baseline.fields, next.fields);
+    if (JSON.stringify(before) === JSON.stringify(after)) return { kind: "append" };
+    diff = diffFields(before, after);
+  }
+  return isEmptyDiff(diff) ? { kind: "append" } : { kind: "flag", diff };
 }
 async function fieldLine(key, spec, deps) {
   const takenAt = (/* @__PURE__ */ new Date()).toISOString();
   try {
     const outcome = await deps.queryFieldList(spec);
     if (outcome.kind === "fields") {
-      const fields = outcome.fields.map((f) => f.codes === void 0 ? { name: f.name, type: f.type } : { name: f.name, type: f.type, codes: [...f.codes] }).sort(byName);
+      const fields = outcome.fields.map(
+        (f) => f.codes === void 0 ? { name: f.name, type: f.type } : { name: f.name, type: f.type, codes: f.codes.map((c) => ({ code: c.code, label: c.label })) }
+      ).sort(byName);
       return { source: key, takenAt, fields, hash: fieldFingerprint(fields) };
     }
   } catch {
@@ -2729,20 +3196,38 @@ async function fieldLine(key, spec, deps) {
 }
 
 // src/flags.ts
-function fellSharply(previous, current) {
-  if (!Number.isSafeInteger(previous) || !Number.isSafeInteger(current)) return false;
-  if (previous <= 0 || current >= previous) return false;
-  return (BigInt(previous) - BigInt(current)) * 10n > BigInt(previous);
+function isCountName(v) {
+  return v === "lead" || v === "unknown";
 }
-function countDrop(previous, current, takenAt) {
-  if (previous === null) return null;
-  if (!fellSharply(previous.lead, current.lead) && !fellSharply(previous.unknown, current.unknown)) return null;
-  return {
-    kind: "count-drop",
-    since: takenAt,
-    lead: { previous: previous.lead, current: current.lead },
-    unknown: { previous: previous.unknown, current: current.unknown }
-  };
+function isWhole(v) {
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+}
+function toCountDropRecord(source, entries) {
+  const drops = [];
+  for (const entry of entries) {
+    if (typeof entry !== "object" || entry === null || !Array.isArray(entry.fell)) continue;
+    if (typeof entry.day !== "string" || typeof entry.baseDay !== "string") continue;
+    for (const fall of entry.fell) {
+      if (typeof fall !== "object" || fall === null) continue;
+      const { count, before, after } = fall;
+      if (!isCountName(count) || !isWhole(before) || !isWhole(after)) continue;
+      drops.push({ count, before, after, beforeDay: entry.baseDay, afterDay: entry.day });
+    }
+  }
+  const newest = drops[drops.length - 1];
+  return newest === void 0 ? null : { kind: "count-drop", since: newest.afterDay, drops };
+}
+var DIFF_LISTS = ["added", "removed", "changedTypes", "changedCodes"];
+function flagNamesChange(record) {
+  if (typeof record !== "object" || record === null || Array.isArray(record)) return false;
+  const r = record;
+  if (r.kind === "count-drop") return false;
+  if (typeof r.oldHash !== "string" || typeof r.newHash !== "string") return false;
+  if (!Array.isArray(r.changedCodes)) return r.oldHash !== r.newHash;
+  return DIFF_LISTS.some((name) => {
+    const value = r[name];
+    return Array.isArray(value) && value.length > 0;
+  });
 }
 function isStringArray(v) {
   return Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -2750,17 +3235,31 @@ function isStringArray(v) {
 function isFlagRecord(v) {
   if (typeof v !== "object" || v === null) return false;
   const r = v;
-  return typeof r.since === "string" && typeof r.oldHash === "string" && typeof r.newHash === "string" && isStringArray(r.added) && isStringArray(r.removed) && isStringArray(r.changedTypes);
+  return typeof r.since === "string" && typeof r.oldHash === "string" && typeof r.newHash === "string" && isStringArray(r.added) && isStringArray(r.removed) && isStringArray(r.changedTypes) && (r.changedCodes === void 0 || isStringArray(r.changedCodes));
 }
-function isCountPair(v) {
+function isCountDropEntry(v) {
   if (typeof v !== "object" || v === null) return false;
   const r = v;
-  return typeof r.previous === "number" && typeof r.current === "number";
+  return isCountName(r.count) && isWhole(r.before) && isWhole(r.after) && typeof r.beforeDay === "string" && typeof r.afterDay === "string";
 }
 function isCountDropRecord(v) {
   if (typeof v !== "object" || v === null) return false;
   const r = v;
-  return r.kind === "count-drop" && typeof r.since === "string" && isCountPair(r.lead) && isCountPair(r.unknown);
+  return r.kind === "count-drop" && typeof r.since === "string" && Array.isArray(r.drops) && r.drops.every(isCountDropEntry);
+}
+function fromOldCountDrop(v) {
+  if (typeof v !== "object" || v === null) return null;
+  const r = v;
+  if (r.kind !== "count-drop" || typeof r.since !== "string") return null;
+  const drops = [];
+  for (const count of ["lead", "unknown"]) {
+    const pair = r[count];
+    if (typeof pair !== "object" || pair === null) return null;
+    const { previous, current } = pair;
+    if (!isWhole(previous) || !isWhole(current)) return null;
+    if (current < previous) drops.push({ count, before: previous, after: current, beforeDay: "", afterDay: r.since.slice(0, 10) });
+  }
+  return { kind: "count-drop", since: r.since, drops };
 }
 async function readFlags(files, path) {
   const text = await files.read(path);
@@ -2774,8 +3273,13 @@ async function readFlags(files, path) {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("bad-flags");
   const flags = /* @__PURE__ */ Object.create(null);
   for (const [key, value] of Object.entries(parsed)) {
-    if (!isFlagRecord(value) && !isCountDropRecord(value)) throw new Error("bad-flags");
-    flags[key] = value;
+    if (isFlagRecord(value) || isCountDropRecord(value)) {
+      flags[key] = value;
+      continue;
+    }
+    const converted = fromOldCountDrop(value);
+    if (converted === null) throw new Error("bad-flags");
+    flags[key] = converted;
   }
   return flags;
 }
@@ -2790,7 +3294,7 @@ async function setFlag(files, path, key, record) {
 async function setCountDropFlag(files, path, key, record) {
   const flags = await readFlags(files, path);
   const existing = flags[key];
-  if (existing !== void 0 && !("kind" in existing)) return;
+  if (existing !== void 0 && flagNamesChange(existing)) return;
   flags[key] = record;
   await writeFlags(files, path, flags);
 }
@@ -2917,11 +3421,24 @@ async function writeLine(files, dataDir, logPath, line) {
 }
 var FLAG_SAVE_FAILED = "flag-save-failed";
 function baselineHash(stored, fields) {
+  if (schemeOf({ fields }) !== FINGERPRINT_SCHEME) return stored;
   try {
     return fieldFingerprint(fields);
   } catch {
     return stored;
   }
+}
+function isCodedValue2(v) {
+  if (typeof v === "string") return true;
+  if (typeof v !== "object" || v === null) return false;
+  const c = v;
+  return typeof c.code === "string" && typeof c.label === "string";
+}
+function isStoredField(v) {
+  if (typeof v !== "object" || v === null) return false;
+  const f = v;
+  if (typeof f.name !== "string" || typeof f.type !== "string") return false;
+  return f.codes === void 0 || Array.isArray(f.codes) && f.codes.every(isCodedValue2);
 }
 function lastSuccessful(text, key) {
   if (text === null) return null;
@@ -2930,8 +3447,9 @@ function lastSuccessful(text, key) {
     if (raw === "") continue;
     try {
       const v = JSON.parse(raw);
-      if (v.source === key && typeof v.hash === "string" && Array.isArray(v.fields)) {
-        found = { hash: baselineHash(v.hash, v.fields), fields: v.fields };
+      if (v.source === key && typeof v.hash === "string" && Array.isArray(v.fields) && v.fields.every(isStoredField)) {
+        const fields = v.fields;
+        found = { hash: baselineHash(v.hash, fields), fields };
       }
     } catch {
     }
@@ -2958,37 +3476,20 @@ function censusLine(result) {
   };
   return line;
 }
-function lastOkCensusLine(text, key) {
-  if (text === null) return null;
-  let found = null;
-  for (const raw of text.split("\n")) {
-    if (raw === "") continue;
-    try {
-      const v = JSON.parse(raw);
-      if (v.source !== key || v.failure !== void 0) continue;
-      const lead = v.counts?.lead;
-      const unknown = v.counts?.unknown;
-      if (typeof lead === "number" && typeof unknown === "number") found = { lead, unknown };
-    } catch {
-    }
-  }
-  return found;
-}
 async function censusOne(key, spec, deps, dataDir) {
   const logPath = join(dataDir, "census.jsonl");
   let ok = false;
   let summary;
   let line;
-  let result = null;
-  let previous = null;
+  let prior = null;
   try {
-    result = await deps.census(spec);
+    const result = await deps.census(spec);
     summary = formatSummary(result);
     line = JSON.stringify(censusLine(result)) + "\n";
     try {
-      previous = lastOkCensusLine(await deps.files.read(logPath), key);
+      prior = await deps.files.read(logPath);
     } catch {
-      previous = null;
+      prior = null;
     }
     ok = true;
   } catch (e) {
@@ -3001,11 +3502,21 @@ async function censusOne(key, spec, deps, dataDir) {
     return false;
   }
   deps.out(summary);
-  if (ok && result !== null) await flagCountDrop(key, previous, result, deps, dataDir);
+  if (ok) await flagCountDrop(key, prior, line, deps, dataDir);
   return ok;
 }
-async function flagCountDrop(key, previous, result, deps, dataDir) {
-  const record = countDrop(previous, { lead: result.counts.lead, unknown: result.counts.unknown }, result.takenAt);
+async function flagCountDrop(key, prior, line, deps, dataDir) {
+  const newRow = parseCensusLine(line.trimEnd());
+  if (typeof newRow === "string") return;
+  const lines = [...(prior ?? "").split("\n"), line.trimEnd()].filter((l) => l !== "");
+  const days = dayRows(lines).census.filter((row) => row.source === key).map((row) => ({
+    day: row.day,
+    status: row.status,
+    version: row.version ?? "",
+    counts: row.counts === null ? null : { lead: row.counts.lead, unknown: row.counts.unknown }
+  }));
+  const entries = (deps.countDrops ?? countDrops)(days).filter((drop) => drop.day === newRow.day);
+  const record = toCountDropRecord(key, entries);
   if (record === null) return;
   try {
     await setCountDropFlag(deps.files, join(dataDir, "flags.json"), key, record);
@@ -3018,21 +3529,23 @@ async function flagCountDrop(key, previous, result, deps, dataDir) {
 async function fieldsOne(key, spec, deps, dataDir) {
   const fieldsPath = join(dataDir, "fields.jsonl");
   const flagsPath = join(dataDir, "flags.json");
-  const previous = lastSuccessful(await deps.files.read(fieldsPath), key);
+  const baseline = lastSuccessful(await deps.files.read(fieldsPath), key);
   const outcome = await fieldLine(key, spec, deps);
   let changed = false;
-  if ("hash" in outcome && previous !== null && previous.hash !== outcome.hash) {
-    changed = true;
-    const diff = diffFields(previous.fields, outcome.fields);
-    try {
-      await setFlag(deps.files, flagsPath, key, {
-        since: outcome.takenAt,
-        oldHash: previous.hash,
-        newHash: outcome.hash,
-        ...diff
-      });
-    } catch {
-      throw new Error(FLAG_SAVE_FAILED);
+  if ("hash" in outcome && baseline !== null) {
+    const decision = decideField(baseline, outcome, FINGERPRINT_SCHEME);
+    if (decision.kind === "flag") {
+      changed = true;
+      try {
+        await setFlag(deps.files, flagsPath, key, {
+          since: outcome.takenAt,
+          oldHash: baseline.hash,
+          newHash: outcome.hash,
+          ...decision.diff
+        });
+      } catch {
+        throw new Error(FLAG_SAVE_FAILED);
+      }
     }
   }
   if (!await writeLine(deps.files, dataDir, fieldsPath, JSON.stringify(outcome) + "\n")) {
@@ -3083,6 +3596,7 @@ try {
     registry: specs,
     census,
     queryFieldList,
+    countDrops,
     appFolder: appFolderFromUrl(import.meta.url),
     out: (line) => console.log(line),
     files: realFiles()

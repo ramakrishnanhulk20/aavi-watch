@@ -8,7 +8,7 @@ from backend import autofix
 from backend.tests import autofix_fakes as fakes
 
 NOW = "2025-03-04T06:00:00Z"
-FLAG = {"since": "2025-03-01T00:00:00Z", "oldHash": "h0", "newHash": "h1", "added": [], "removed": [], "changedTypes": []}
+FLAG = {"since": "2025-03-01T00:00:00Z", "oldHash": "h0", "newHash": "h1", "added": ["f"], "removed": [], "changedTypes": []}
 
 # Each of the six checked fields, set alone to a wrong value.
 WRONG = {
@@ -56,7 +56,7 @@ class OwnershipProperties(unittest.TestCase):
                 ctx, result = self.round_with(fakes.fix_job(project_path=folder))
                 self.assertEqual(result, "started")
                 self.assertEqual([c[0] for c in ctx.cron.calls], ["update", "run"])
-                self.assertEqual(ctx.cron.started_messages(), ["FIX alpha"])
+                self.assertEqual(ctx.cron.started_messages(), [autofix.fix_message("alpha")])
 
     def test_the_check_runs_again_after_the_update(self):
         ctx = fakes.make_ctx(self.dir, jobs=[fakes.fix_job(project_path=None)])

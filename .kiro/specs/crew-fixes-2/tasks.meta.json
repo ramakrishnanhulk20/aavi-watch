@@ -1,0 +1,1485 @@
+{
+  "pbtResults": {
+    "6.2 Write the differs-label property test": {
+      "status": "passed",
+      "lastRunTimestamp": 1796226254819
+    }
+  },
+  "executionHistory": {
+    "1.1 Write `backend/lease.py`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225961744
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225973256
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226179450
+      }
+    ],
+    "1.2 Write the lease tests": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225961891
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226189979
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226602812
+      }
+    ],
+    "1.3 Wire the lease and minimal context into `scripts/onboard.sh`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225962253
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226190042
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226603615
+      }
+    ],
+    "2.1 Replace `fix.lock` with the lease and record run ends": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225962406
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226190116
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226602595
+      }
+    ],
+    "2.2 Write the Gateway tests and update the tests that used `fix.lock`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225962527
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226815408
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796227947010
+      }
+    ],
+    "3.1 Route every Gateway read of a Sandbox-writable file through Safe_Read off the event loop": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225962675
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226815502
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796227443321
+      }
+    ],
+    "3.2 Write the bounded-read tests": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225962823
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796227443561
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796227946800
+      }
+    ],
+    "4.1 Require the Bot_Token_File to be a root-owned regular file": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225962961
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796227950906
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228117760
+      }
+    ],
+    "4.2 Write the token tests": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225963139
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228121551
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228313658
+      }
+    ],
+    "5.1 Write the pure flag-view helper": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225963297
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225973851
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226179545
+      }
+    ],
+    "5.2 Render both flag kinds, wire Clear, and test": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225963420
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226190234
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226603973
+      }
+    ],
+    "6.1 Compute the Later_Ok_Label from the file's own lines only": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225963572
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225974676
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226179608
+      }
+    ],
+    "6.2 Write the differs-label property test": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225963708
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226190444
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226602384
+      }
+    ],
+    "7.1 Write `ops/census-push/stage-census.py`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225963861
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225975125
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226180363
+      }
+    ],
+    "7.2 Write the Staging_Script tests": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225964035
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226609146
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226807639
+      }
+    ],
+    "8.1 Write `ops/census-push/strip-acl.py`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225964213
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225975928
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226180893
+      }
+    ],
+    "8.2 Write the ACL property test": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225964336
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226609212
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226808396
+      }
+    ],
+    "8.3 Update the install and uninstall scripts and the push unit": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225964459
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226609368
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226808886
+      }
+    ],
+    "9.1 Add the fingerprint step to the skill and test it": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225964592
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225976388
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226181355
+      }
+    ],
+    "10.1 Update `ops/README.md`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225964721
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228122220
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228314193
+      }
+    ],
+    "10.2 Update `README.md`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225964847
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228122972
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228312982
+      }
+    ],
+    "11. Checkpoint before the vendor hand-off": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965047
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228320907
+      },
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796229139008
+      }
+    ],
+    "12.1 STOP: ask the owner for the tarball and its SHA-256 before starting": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965154
+      }
+    ],
+    "12.2 Write `verifyVendor` and call it from the build": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965309
+      }
+    ],
+    "12.3 Point the dependency at the tarball, rebuild, and test": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965437
+      }
+    ],
+    "13.1 Add the Fingerprint_Scheme to field lines and the Common_Part comparison": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965570
+      }
+    ],
+    "13.2 Replace the local count-drop rule with the package's `countDrops`": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965708
+      }
+    ],
+    "13.3 Wire the scheme-aware decision into the Census_Job": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965818
+      }
+    ],
+    "13.4 Write the tests for scheme, diff and count drops": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225965930
+      }
+    ],
+    "14.1 Bump to 0.6.0 and rebuild the committed bundles": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225966059
+      }
+    ],
+    "15.1 Run the full test and build suite": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796225966176
+      }
+    ],
+    "9. The onboarding skill": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226181392
+      }
+    ],
+    "6. The differs label": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226602481
+      }
+    ],
+    "1. The lease and the onboard script": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226603686
+      }
+    ],
+    "5. The dashboard flag list": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226604019
+      }
+    ],
+    "7. The Staging_Script": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226807700
+      }
+    ],
+    "8. ACL cleanup and the install and uninstall scripts": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796226808974
+      }
+    ],
+    "3. Bounded reads outside the Sandbox": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796227946853
+      }
+    ],
+    "2. The Gateway uses the lease and records every run's end": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796227947049
+      }
+    ],
+    "4. Open-PR token ownership": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228313711
+      }
+    ],
+    "10. Documentation": [
+      {
+        "executionId": "d457ed53-4f90-4524-9a55-ab2dcb17e822",
+        "chatSessionId": "sess_e53f706e-9666-473f-932b-8f69d52df982",
+        "timestamp": 1796228314236
+      }
+    ],
+    "12.1 Fix A: FakeCron takes exactly Crew 0.13.1's parameters, and `ensure_job` splits create and update": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852258
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232870695
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796233669457
+      }
+    ],
+    "12.2 Fix B: one rule for \"this flag names a change\", in Python and in TypeScript": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852310
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796233675227
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796234777312
+      }
+    ],
+    "12.3 Fix C: one daily-cap rule for the shell and the Gateway": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852389
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796234788594
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796235971393
+      }
+    ],
+    "12.4 Fix D: the RunList shows an End_Line as the end of a run": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852466
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796233676302
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796234777557
+      }
+    ],
+    "12.5 Fix E: a staged census starts on a line, and the push reports the dropped bytes": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852555
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796234789188
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796235971529
+      }
+    ],
+    "12.6 Fixes F1 to F3: checked lease removal, `run_round` outcomes, and the Run-button warning": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852630
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796235979210
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796276289576
+      }
+    ],
+    "12.7 Fix G: a link-free reader for every Gateway read of a Sandbox-writable path": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852675
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796276294190
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796277364707
+      }
+    ],
+    "12.8 Fix H: nothing outside the Sandbox runs git, and `onboard.sh` loses its leftovers": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852724
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796235979865
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796276289790
+      }
+    ],
+    "12.9 Fix I: root acts only on paths that no other user can write": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852795
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796233676672
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796234777452
+      }
+    ],
+    "12.10 Fix J: stripping an ACL leaves the mode the owner set": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852854
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232871196
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796233668810
+      }
+    ],
+    "12.11 Fix K: the lease property test runs a copy in a temporary app folder": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852907
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796276294745
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796277364832
+      }
+    ],
+    "12.12 Fix L: every Node test that starts a process has its own 30 second timeout": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232852955
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232871802
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796233668717
+      }
+    ],
+    "12.13 Fix M: remove leftovers and the dead later-success query": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853007
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796277370064
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796277666553
+      }
+    ],
+    "13. Checkpoint after the fix wave": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853053
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796277674681
+      },
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796278025514
+      }
+    ],
+    "14.1 STOP: ask the owner for the tarball and its SHA-256 before starting": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853133
+      }
+    ],
+    "14.2 Write `verifyVendor` and call it from the build": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853177
+      }
+    ],
+    "14.3 Point the dependency at the tarball, rebuild, and test": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853220
+      }
+    ],
+    "15.1 Add the Fingerprint_Scheme to field lines and the Common_Part comparison": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853261
+      }
+    ],
+    "15.2 Replace the local count-drop rule with the package's `countDrops`": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853299
+      }
+    ],
+    "15.3 Wire the scheme-aware decision into the Census_Job": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853339
+      }
+    ],
+    "15.4 Write the tests for scheme, diff and count drops": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853378
+      }
+    ],
+    "16.1 Bump to 0.6.0 and rebuild the committed bundles": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853417
+      }
+    ],
+    "17.1 Run the full test and build suite": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796232853457
+      }
+    ],
+    "12. Fix wave: review fixes A to M (Requirements 19 to 32)": [
+      {
+        "executionId": "82f52bd5-97f0-43b4-8d16-a7ebfe902a88",
+        "chatSessionId": "sess_6c6ff4d7-c7c5-437e-a07c-0f8e53305689",
+        "timestamp": 1796277666701
+      }
+    ],
+    "14.1 Owner item 1: the Install_Gates run before any output, folder or copy": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868143
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286878017
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287392423
+      }
+    ],
+    "14.2 Owner item 3: a run end is written only for a run the App started": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868231
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286878807
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287392556
+      }
+    ],
+    "14.3 Owner item 5, fix F1: the lease removal test fails on the old behaviour": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868333
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286879346
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287392696
+      }
+    ],
+    "14.4 Owner item 5, fix D: the RunList test fails on the old output without help from another test": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868401
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286880141
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287393199
+      }
+    ],
+    "14.5 Owner item 5, fix G: a link-swap test fails on the old code because it follows a link": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868469
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286880934
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287394064
+      }
+    ],
+    "14.6 Owner item 7: `onboard.sh` takes no tool or setting from a place the Sandbox can write": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868535
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286881454
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287887331
+      }
+    ],
+    "14.7 Owner item 4: one Cap_Decision function decides the daily cap": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868621
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287891287
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796288418680
+      }
+    ],
+    "14.8 Owner item 2: every root copy from the checkout goes through the Install_Gates": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868683
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796287891822
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796288417900
+      }
+    ],
+    "14.9 Owner item 8: a flag with a non-string hash is malformed in both languages": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868749
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796288424570
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796288996440
+      }
+    ],
+    "14.10 Owner items 7 and 8: the docs name the start command and the End_Line status": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868807
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796288425177
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796288996566
+      }
+    ],
+    "15. Checkpoint after the second fix wave": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796286868876
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796289003411
+      },
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796291238910
+      }
+    ],
+    "14. Second fix wave: owner items 1 to 8 (Requirements 33 to 41)": [
+      {
+        "executionId": "5c5d3280-2c89-45b4-ab60-88591c0ab7ad",
+        "chatSessionId": "sess_f5fe2210-6ec7-44f7-9dc3-a5ed400734c1",
+        "timestamp": 1796288996663
+      }
+    ],
+    "16.1 Owner item 1, `install.sh`: one Root_Table, Root_Variables set once, and tests that run on every root path": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296000795
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296022127
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296753623
+      }
+    ],
+    "16.2 Owner item 2: the cap counts a run if either of its records exists": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296000857
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296022234
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296754771
+      }
+    ],
+    "16.3 Owner items 1 and 3, `README.md`: commands that run as written": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296000922
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296022745
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296755061
+      }
+    ],
+    "16.4 Owner items 1 to 3, `ops/README.md`: one install path, the owner command form, and the cap rule": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296000983
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296023561
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296756002
+      }
+    ],
+    "16.5 Owner item 5: confirm the failing line of task 14.4 against a mutated copy": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296001035
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296024018
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296756882
+      }
+    ],
+    "16.6 Owner item 1, `root-copy.sh`: one Root_Table, Root_Variables set once, and the same tests on every root path": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296001086
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296761750
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796297178203
+      }
+    ],
+    "16.7 Owner items 1, 3 and 4, `ops/server/README.md`: section c as sealed, and commands that run as written": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296001133
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296762655
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796297176677
+      }
+    ],
+    "16.8 Owner item 5: the p20 test checks the End_Line skip against an independent oracle": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296001189
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296763080
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796297177897
+      }
+    ],
+    "16.9 Owner item 5: every property test over 100 runs has an explicit timeout": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296001268
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796297183452
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796297439778
+      }
+    ],
+    "16.10 Checkpoint after the third fix wave, with the Linux-only tests run on WSL Ubuntu": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796296001340
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796297445767
+      },
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796298132210
+      }
+    ],
+    "16. Third fix wave: owner items 1 to 5 of the fourth review (Requirements 42 to 47)": [
+      {
+        "executionId": "c7cf99b3-8e35-41c6-ad8f-af922029d013",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796298132356
+      }
+    ],
+    "16.11 Shared doc rules and their fixtures": [
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310802515
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310806903
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311243155
+      }
+    ],
+    "16.12 An End_Line counts toward the daily cap": [
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310802760
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310807882
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311243403
+      }
+    ],
+    "16.13 PATH set and exported in every root script, and Property 57 checks the exact message": [
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310802883
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310808043
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311243525
+      }
+    ],
+    "16.14 `ops/server/README.md`: settings as `ubuntu`, a proof that waits, and the shared rules": [
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310803027
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311248733
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311528870
+      }
+    ],
+    "16.15 `ops/README.md`: the PR tool installed as `ubuntu`, and the shared rules": [
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310803144
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311249710
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311529194
+      }
+    ],
+    "16.16 `README.md` and the onboard comment": [
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310803245
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311249931
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311529432
+      }
+    ],
+    "16.17 Checkpoint after the fourth fix group, with the Linux-only tests run on WSL Ubuntu": [
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796310803348
+      },
+      {
+        "executionId": "7eba32e5-1761-4caa-a5ba-f726fa360e63",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796311535336
+      },
+      {
+        "executionId": "dc5e7882-dffe-4ba4-9008-27dc76dd7f29",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796312543354
+      },
+      {
+        "executionId": "dc5e7882-dffe-4ba4-9008-27dc76dd7f29",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796312547577
+      },
+      {
+        "executionId": "dc5e7882-dffe-4ba4-9008-27dc76dd7f29",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796313530465
+      }
+    ],
+    "16. Third and fourth fix groups: owner items 1 to 5 of the fourth review (Requirements 42 to 47), then the doc rules, the End_Line cap, PATH and the README texts (Requirements 48 to 53)": [
+      {
+        "executionId": "dc5e7882-dffe-4ba4-9008-27dc76dd7f29",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796313530550
+      }
+    ],
+    "16.18 General doc rules": [
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316871943
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316878461
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317372221
+      }
+    ],
+    "16.19 `uninstall.sh` checks where it runs from": [
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316872069
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316879015
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317372827
+      }
+    ],
+    "16.20 `ops/server/README.md`: the long form, three sentences, and the general rules": [
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316872167
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317377679
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317623930
+      }
+    ],
+    "16.21 `ops/README.md`: the long form, five passages, and the general rules": [
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316872277
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317378815
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317624850
+      }
+    ],
+    "16.22 `README.md` and the onboard comments": [
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316872359
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317379026
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317625968
+      }
+    ],
+    "16.23 Checkpoint after the fifth fix group, with the Linux-only tests run on WSL Ubuntu": [
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796316872469
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796317630112
+      },
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796318451187
+      }
+    ],
+    "16. Third, fourth and fifth fix groups: owner items 1 to 5 of the fourth review (Requirements 42 to 47), then the doc rules, the End_Line cap, PATH and the README texts (Requirements 48 to 53), then the general doc rules, the `uninstall.sh` gate and the doc file wording (Requirements 54 to 57)": [
+      {
+        "executionId": "35d62ba3-fd26-4f06-b97b-398c04c5942f",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796318451556
+      }
+    ],
+    "16.24 `ops/README.md`: four text fixes": [
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796319721095
+      },
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796319726877
+      },
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796319866363
+      }
+    ],
+    "16.25 Checkpoint after the sixth fix group, with the doc tests run on WSL Ubuntu": [
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796319721258
+      },
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796319870067
+      },
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796320409570
+      },
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796320413835
+      },
+      {
+        "executionId": "dc00af12-a4e8-49fb-b200-05836ba13b31",
+        "chatSessionId": "sess_123b5f7f-a752-4dd0-9072-8026ce61fa47",
+        "timestamp": 1796321184633
+      }
+    ]
+  }
+}

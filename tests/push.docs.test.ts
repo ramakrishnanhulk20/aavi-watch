@@ -27,13 +27,14 @@ describe('ops/README.md', () => {
     expect(readme).toContain('aavi-watch--aavi-onboarder.json');
   });
 
-  it('points getfacl at the files the install script and unit use', () => {
+  it('names the staging folder the unit and the README use', () => {
     const install = read('ops/census-push/install.sh');
     const service = read('ops/census-push/aavi-census-push.service');
-    const dataDir = '/home/ubuntu/.kiro/crew/apps/aavi-watch/data';
+    const staging = '/var/lib/aavi-census/staging';
     expect(install).toContain('app=/home/ubuntu/.kiro/crew/apps/aavi-watch');
-    expect(service).toContain(`--data ${dataDir}`);
-    expect(readme).toContain(`getfacl ${dataDir}/census.jsonl ${dataDir}/fields.jsonl`);
+    expect(service).toContain(`--tree /home/ubuntu/.kiro/crew/apps/aavi-watch/data`);
+    expect(service).toContain(`--data ${staging}`);
+    expect(readme).toContain(`ls -l ${staging}`);
   });
 });
 

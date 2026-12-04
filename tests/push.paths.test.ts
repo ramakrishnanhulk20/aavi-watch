@@ -50,6 +50,7 @@ describe('census-push opens only the two data files', () => {
     const allowed = new Set([
       plain(join(dataDir, 'census.jsonl')),
       plain(join(dataDir, 'fields.jsonl')),
+      plain(join(dataDir, 'dropped.json')),
     ]);
 
     // The runner and the test setup open files too, so only paths inside the data folder

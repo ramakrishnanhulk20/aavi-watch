@@ -1,0 +1,14 @@
+[Unit]
+Description=Block private and metadata addresses for uid 1000
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target kirocrew.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aavi-egress.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

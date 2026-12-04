@@ -6,6 +6,7 @@ try {
     registry: sources.specs,
     census: sources.census,
     queryFieldList: sources.queryFieldList,
+    countDrops: sources.countDrops,
     appFolder: appFolderFromUrl(import.meta.url),
     out: (line) => console.log(line),
     files: realFiles(),

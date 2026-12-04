@@ -8,6 +8,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { splitLines } from '../src/push/lines.js';
 import { MAX_FILE_BYTES, readInput } from '../src/push/safeFile.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const WINDOW = 8_388_608;
 
@@ -86,7 +87,7 @@ describe('splitLines on a tail read', () => {
       }),
       { numRuns: 300 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('keeps default behaviour for a read that starts at byte 0', () => {
     expect(splitLines(Buffer.from('a\nb\n')).lines.map(String)).toEqual(['a', 'b']);

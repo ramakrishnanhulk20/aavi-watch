@@ -3,6 +3,7 @@
 import asyncio
 import os
 import random
+import shutil
 import stat
 import threading
 import unittest
@@ -56,6 +57,42 @@ class PlantedFileTests(base.AutofixCase):
         self.assertEqual(ctx.cron.run_calls, [])
         self.assertIn(("refused",), ctx.logger.messages)
 
+    async def test_a_link_at_flags_json_is_not_followed(self):
+        ctx = self.ctx(jobs=[fakes.fix_job()])
+        self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z")})
+        real = os.path.join(self.tmp, "real-flags.json")
+        os.rename(os.path.join(self.tmp, "flags.json"), real)
+        os.symlink(real, os.path.join(self.tmp, "flags.json"))
+        self.assertEqual(await self.rounds(ctx, 1), ["idle"])
+        self.assertEqual(ctx.cron.run_calls, [])
+        self.assertIn(("refused",), ctx.logger.messages)
+
+    async def test_a_link_at_the_data_folder_is_not_followed(self):
+        ctx = self.ctx(jobs=[fakes.fix_job()])
+        self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z")})
+        real = self.tmp + "-real"
+        os.rename(self.tmp, real)
+        os.symlink(real, self.tmp)
+        self.addCleanup(os.remove, self.tmp)
+        self.addCleanup(shutil.rmtree, real, True)
+        self.assertEqual(await self.rounds(ctx, 1), ["idle"])
+        self.assertEqual(ctx.cron.run_calls, [])
+
+    async def test_a_link_swapped_in_for_flags_json_after_the_folder_opened_is_not_followed(self):
+        ctx = self.ctx(jobs=[fakes.fix_job()])
+        self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z")})
+        real = os.path.join(self.tmp, "real-flags.json")
+        flags_path = os.path.join(self.tmp, "flags.json")
+
+        def swap(name):
+            if name == "flags.json":
+                os.rename(flags_path, real)
+                os.symlink(real, flags_path)
+
+        with mock.patch.object(safefile, "_before_open", swap):
+            self.assertEqual(await self.rounds(ctx, 1), ["idle"])
+        self.assertEqual(ctx.cron.run_calls, [])
+
     async def test_a_link_at_the_runs_file_is_not_followed(self):
         ctx = self.ctx(jobs=[fakes.fix_job()])
         self.seed(ctx, {"alpha": flag("2025-03-01T00:00:00Z")})
@@ -88,7 +125,8 @@ class SourcesListTests(base.AutofixCase):
             started = []
             for _ in range(len(flagged) + 1):
                 if await autofix.run_round(ctx, self.clock(), self.memory) == "started":
-                    started.append(ctx.cron.run_calls[-1]["message"][len("FIX "):])
+                    started.append(ctx.cron.run_calls[-1]["message"].rsplit(" ", 1)[-1])
+                    ctx.cron.finish("job-1", "ok")
             for key in started:
                 self.assertIn(key, built, "seed %d" % seed)
             expected = [key for key in flagged if key in built][:3]

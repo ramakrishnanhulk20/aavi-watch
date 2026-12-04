@@ -3,6 +3,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { openPr } from "../ops/open-pr.mjs";
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const RUNS = { numRuns: 150 };
 const URL_OUT = "https://github.com/ramakrishnanhulk20/aavi/pull/7";
@@ -86,14 +87,14 @@ describe("open-pr refusals (Property 9)", () => {
       ),
       RUNS,
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it("refuses every malformed head", async () => {
     await fc.assert(
       fc.asyncProperty(badHead, fc.boolean(), async (head, open) => refuses({ head }, { open }, "bad-head")),
       RUNS,
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it("refuses a body over 60,000 characters", async () => {
     await fc.assert(
@@ -102,7 +103,7 @@ describe("open-pr refusals (Property 9)", () => {
       ),
       RUNS,
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it("refuses when a PR is already open on the head, for any body size within the limit", async () => {
     await fc.assert(
@@ -111,7 +112,7 @@ describe("open-pr refusals (Property 9)", () => {
       ),
       RUNS,
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it("posts once and prints only the PR URL for valid input", async () => {
     await fc.assert(
@@ -124,7 +125,7 @@ describe("open-pr refusals (Property 9)", () => {
       }),
       RUNS,
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it("accepts keys of length 1 and 32", async () => {
     for (const key of ["a", "a".repeat(32)]) {

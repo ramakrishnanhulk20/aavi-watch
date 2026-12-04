@@ -22,3 +22,27 @@ export function splitLines(bytes: Buffer, startOffset = 0): { lines: Buffer[]; p
   }
   return { lines, pending: start < bytes.length ? 1 : 0 };
 }
+
+// The part of a parsed line that the later-ok label needs. A line with status 'ok' is a success.
+export interface CensusLine {
+  source: string;
+  day: string;
+  status: string | null;
+}
+
+// "<source> <day>" pairs where a failure line comes before a success line in file order.
+// It reads the file's own lines only. The stored row is never an input, because a planted row
+// must not be able to make a difference look harmless.
+export function laterOkDays(lines: ReadonlyArray<CensusLine>): Set<string> {
+  const failed = new Set<string>();
+  const result = new Set<string>();
+  for (const line of lines) {
+    const pair = `${line.source} ${line.day}`;
+    if (line.status === 'ok') {
+      if (failed.has(pair)) result.add(pair);
+    } else {
+      failed.add(pair);
+    }
+  }
+  return result;
+}

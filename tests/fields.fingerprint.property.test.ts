@@ -26,7 +26,13 @@ describe('fingerprint (Property 9)', () => {
     fc.record({
       name: fc.string({ minLength: 1, maxLength: 12 }),
       type: fc.constantFrom('esriFieldTypeString', 'esriFieldTypeInteger'),
-      codes: fc.option(fc.array(fc.string({ maxLength: 6 }), { maxLength: 4 }), { nil: undefined }),
+      codes: fc.option(
+        fc.uniqueArray(fc.record({ code: fc.string({ maxLength: 6 }), label: fc.string({ maxLength: 6 }) }), {
+          selector: (c) => c.code,
+          maxLength: 4,
+        }),
+        { nil: undefined },
+      ),
     }),
     { selector: (f) => f.name, maxLength: 8 },
   );
@@ -54,8 +60,8 @@ describe('fingerprint (Property 9)', () => {
 
   // **Validates: Requirements 5.5**
   it('changes when only the coded values change', () => {
-    const a = [{ name: 'f', type: 'string', codes: ['1', '2'] }];
-    const b = [{ name: 'f', type: 'string', codes: ['1', '3'] }];
+    const a = [{ name: 'f', type: 'string', codes: [{ code: '1', label: 'One' }, { code: '2', label: 'Two' }] }];
+    const b = [{ name: 'f', type: 'string', codes: [{ code: '1', label: 'One' }, { code: '3', label: 'Two' }] }];
     expect(fingerprint(a)).not.toBe(fingerprint(b));
   });
 });

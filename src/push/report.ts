@@ -1,3 +1,5 @@
+import type { Dropped } from './dropped.js';
+
 export type FailKind = 'usage' | 'no-credential' | 'bad-credential' | 'db-error' | 'unexpected';
 export type FileName = 'census.jsonl' | 'fields.jsonl';
 
@@ -67,9 +69,20 @@ function fit(items: string[], budget: number): string {
 
 export const MAX_SUMMARY = 200;
 
-// The counts and the skipped figure come first and are never cut. Only the two lists shrink, so the
-// scheduler, which keeps 200 characters, never loses the skipped figure.
-export function summaryLine(file: string, s: TableStats): string {
+// Bytes the Staging_Script cut from the front of each staged file. Only a count above 0 is shown.
+function droppedText(dropped: Dropped | undefined): string {
+  if (dropped === undefined) return '';
+  let text = '';
+  for (const name of ['census', 'fields'] as const) {
+    const n = dropped[name];
+    if (Number.isSafeInteger(n) && n > 0) text += ` skipped ${name} ${n}b`;
+  }
+  return text;
+}
+
+// The counts and both skipped figures come first and are never cut. Only the two lists shrink, so the
+// scheduler, which keeps 200 characters, never loses a skipped figure.
+export function summaryLine(file: string, s: TableStats, dropped?: Dropped): string {
   const head = [
     fileName(file),
     'lines', count(s.lines),
@@ -82,7 +95,7 @@ export function summaryLine(file: string, s: TableStats): string {
     'differs', count(s.differs),
     'capped', count(s.capped),
     'skipped', count(s.skippedBytes),
-  ].join(' ');
+  ].join(' ') + droppedText(dropped);
 
   const refused = refusedList(s.refused).split(',');
   const sources = refusedSourcePairs(s.refusedSources);
@@ -98,9 +111,9 @@ export function summaryLine(file: string, s: TableStats): string {
 }
 
 // The caller prints nothing when this returns null.
-export function differsLine(source: string, day: string, laterSuccess = false): string | null {
+export function differsLine(source: string, day: string, laterOk: ReadonlySet<string>): string | null {
   if (!KEY.test(source) || !DAY.test(day)) return null;
-  return laterSuccess ? `differs ${source} ${day} later-ok` : `differs ${source} ${day}`;
+  return laterOk.has(`${source} ${day}`) ? `differs ${source} ${day} later-ok` : `differs ${source} ${day}`;
 }
 
 export function fileRefusedLine(file: string, reason: string): string {

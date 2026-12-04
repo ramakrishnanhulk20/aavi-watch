@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PROCESS_TEST_TIMEOUT } from "./helpers/timeout.js";
 
 const sourceScript = join(dirname(fileURLToPath(import.meta.url)), "..", "ops", "git-credential-aavi-bot");
 const token = "ghs_testtoken1234567890";
@@ -84,4 +85,4 @@ describe("git credential helper", () => {
       expect(await runHelper(op, request("https", "github.com"))).toBe("");
     }
   }, 120_000);
-});
+}, PROCESS_TEST_TIMEOUT);

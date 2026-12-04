@@ -15,7 +15,10 @@ const genField: fc.Arbitrary<FieldInfo> = fc.oneof(
   fc.record({
     name: fc.string({ minLength: 1, maxLength: 8 }),
     type: fc.constantFrom('string', 'integer'),
-    codes: fc.array(fc.string({ maxLength: 6 }), { maxLength: 4 }),
+    codes: fc.uniqueArray(fc.record({ code: fc.string({ maxLength: 6 }), label: fc.string({ maxLength: 6 }) }), {
+      selector: (c) => c.code,
+      maxLength: 4,
+    }),
   }),
 );
 const genFields = fc.uniqueArray(genField, { selector: (f) => f.name, minLength: 1, maxLength: 6 });

@@ -1,6 +1,6 @@
 {
   "name": "aavi-watch",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "test:py": "node scripts/test-py.mjs"
   },
   "dependencies": {
-    "@aavi/sources": "file:vendor/aavi-sources-0.11.2.tgz"
+    "@aavi/sources": "file:vendor/aavi-sources-0.12.0.tgz"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

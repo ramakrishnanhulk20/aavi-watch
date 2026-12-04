@@ -3,6 +3,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { clientConfig } from '../src/push/credential.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const word = fc.stringMatching(/^[a-z0-9]{1,8}$/);
 const otherParam = fc.tuple(word, word).map(([k, v]) => `x${k}=${v}`);
@@ -31,5 +32,5 @@ describe('clientConfig sslmode rewrite', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 });

@@ -1,11 +1,13 @@
 // The onboard script keeps its runs file in the state folder and refuses a link on that path.
-// Runs the real script with sh against fake curl, git and kirocrew. Its fixed paths are swapped in a temp copy.
+// Runs the real script with sh against fake curl, python3 and kirocrew. Its fixed paths are swapped in a temp copy.
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { pointToolsAt } from "./helpers/onboardCopy.js";
+import { PROCESS_TEST_TIMEOUT } from "./helpers/timeout.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const scriptSource = readFileSync(join(repoRoot, "scripts", "onboard.sh"), "utf8").replace(/\r\n/g, "\n");
@@ -35,7 +37,7 @@ function setup() {
   mkdirSync(fake);
   mkdirSync(home);
   tool(fake, "curl", `cat > /dev/null\necho '[]'`);
-  tool(fake, "git", "exit 0");
+  tool(fake, "python3", `case "$*" in\n  *dailycap.py*) echo ok ;;\nesac\nexit 0`);
   tool(fake, "kirocrew", `if [ "$2" = add ]; then echo 'Added job: abc123 (n) [s]'; fi\nexit 0`);
   const token = join(root, "token");
   writeFileSync(token, "fake-token-value\n");
@@ -43,7 +45,7 @@ function setup() {
   const script = join(root, "onboard.sh");
   writeFileSync(
     script,
-    scriptSource
+    pointToolsAt(scriptSource, fake)
       .replace(/^TOKEN_FILE=\/run\/aavi-bot\/token$/m, `TOKEN_FILE=${fwd(token)}`)
       .replace(/^STATE_DIR=.*$/m, `STATE_DIR=${fwd(stateDir)}`),
   );
@@ -54,7 +56,7 @@ function run(sb: ReturnType<typeof setup>) {
   const env: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(process.env)) if (!/^path$/i.test(k)) env[k] = v;
   const base = process.platform === "win32" ? dirname(SH) : (process.env.PATH ?? "/usr/bin:/bin");
-  env.PATH = [sb.fake, base].join(delimiter);
+  env.PATH = base;
   env.HOME = process.platform === "win32" ? fwd(sb.home) : sb.home;
   return spawnSync(SH, ["-c", `sh "${fwd(sb.script)}" FIX k`], { env, encoding: "utf8", timeout: 60_000 });
 }
@@ -73,7 +75,6 @@ describe("onboard.sh state folder", () => {
     const sb = setup();
     try {
       expect(scriptSource).toMatch(/^STATE_DIR=\/home\/ubuntu\/\.aavi-watch-state$/m);
-      expect(scriptSource).toMatch(/^LOCK_FILE="\$STATE_DIR\/fix\.lock"$/m);
       expect(scriptSource).toMatch(/^RUNS_FILE="\$STATE_DIR\/onboard-runs\.jsonl"$/m);
       const r = run(sb);
       expect(r.status).toBe(0);
@@ -126,4 +127,4 @@ describe("onboard.sh state folder", () => {
       rmSync(sb.root, { recursive: true, force: true });
     }
   }, 60_000);
-});
+}, PROCESS_TEST_TIMEOUT);

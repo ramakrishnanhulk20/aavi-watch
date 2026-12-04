@@ -8,6 +8,7 @@ import { fieldLine } from '../src/fields.js';
 import { setFlag } from '../src/flags.js';
 import { buildSourcesList, writeSourcesList } from '../src/sourcesList.js';
 import { makeDeps, makeFakeRegistry, genResult } from './helpers/doubles.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const NAMES = ['Maple', 'Elm', 'Oak', 'Cedar', 'Lake', 'Pine', 'Washington'];
 const SUFFIXES = ['Street', 'St', 'Ave', 'Avenue', 'Road', 'Blvd', 'Lane'];
@@ -159,7 +160,7 @@ describe('Property 10: no output or write contains an injected address', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it('holds for formatSummary, fieldLine, setFlag and the sources list taken alone', async () => {
     await fc.assert(

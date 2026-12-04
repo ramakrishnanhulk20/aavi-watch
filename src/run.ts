@@ -3,9 +3,26 @@ import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fieldFingerprint, type SourceSpec } from '@aavi/sources';
-import { diffFields, fieldLine, type Field, type FieldListOutcome } from './fields.js';
-import { countDrop, setCountDropFlag, setFlag, type Counts } from './flags.js';
+import {
+  FINGERPRINT_SCHEME,
+  countDrops as packageCountDrops,
+  dayRows,
+  fieldFingerprint,
+  parseCensusLine,
+  type CountDayInput,
+  type CountDrop,
+  type SourceSpec,
+} from '@aavi/sources';
+import {
+  decideField,
+  fieldLine,
+  schemeOf,
+  type Baseline,
+  type Field,
+  type FieldListOutcome,
+  type StoredField,
+} from './fields.js';
+import { setCountDropFlag, setFlag, toCountDropRecord } from './flags.js';
 import { buildSourcesList, writeSourcesList } from './sourcesList.js';
 
 export interface CensusResult {
@@ -42,6 +59,9 @@ export interface Deps {
   registry: ReadonlyMap<string, SourceSpec>;
   census(spec: SourceSpec, censusDeps?: unknown): Promise<CensusResult>;
   queryFieldList(spec: SourceSpec, fieldDeps?: unknown): Promise<FieldListOutcome>;
+  // src/census.ts passes the package's countDrops. A caller that leaves it out gets that same function,
+  // so there is never a second count-drop rule.
+  countDrops?: (days: readonly CountDayInput[]) => CountDrop[];
   appFolder: string;
   out(line: string): void;
   files: Files;
@@ -173,33 +193,47 @@ async function writeLine(files: Files, dataDir: string, logPath: string, line: s
 
 const FLAG_SAVE_FAILED = 'flag-save-failed';
 
-interface LastGood {
-  hash: string;
-  fields: Field[];
-}
-
 // Lines saved before 0.5.0 carry a hash from the old local formula. Hashing the
 // stored fields again with the package function keeps the first run after the
-// upgrade from flagging every source as changed.
-function baselineHash(stored: string, fields: Field[]): string {
+// upgrade from flagging every source as changed. A fields-v1 line is compared by
+// its Common_Part and never by its hash, so its stored hash is kept as it is.
+function baselineHash(stored: string, fields: ReadonlyArray<StoredField>): string {
+  if (schemeOf({ fields }) !== FINGERPRINT_SCHEME) return stored;
   try {
-    return fieldFingerprint(fields);
+    // schemeOf found no plain string code, so every coded value here is a code and label pair.
+    return fieldFingerprint(fields as ReadonlyArray<Field>);
   } catch {
     return stored;
   }
 }
 
+function isCodedValue(v: unknown): boolean {
+  if (typeof v === 'string') return true;
+  if (typeof v !== 'object' || v === null) return false;
+  const c = v as Record<string, unknown>;
+  return typeof c.code === 'string' && typeof c.label === 'string';
+}
+
+// The Sandbox can write fields.jsonl, so a stored field is checked before any comparison reads it.
+function isStoredField(v: unknown): v is StoredField {
+  if (typeof v !== 'object' || v === null) return false;
+  const f = v as Record<string, unknown>;
+  if (typeof f.name !== 'string' || typeof f.type !== 'string') return false;
+  return f.codes === undefined || (Array.isArray(f.codes) && f.codes.every(isCodedValue));
+}
+
 // Only lines with a hash count, so a field-list-failed line never moves the
 // baseline that later runs compare against.
-function lastSuccessful(text: string | null, key: string): LastGood | null {
+function lastSuccessful(text: string | null, key: string): Baseline | null {
   if (text === null) return null;
-  let found: LastGood | null = null;
+  let found: Baseline | null = null;
   for (const raw of text.split('\n')) {
     if (raw === '') continue;
     try {
       const v = JSON.parse(raw) as { source?: unknown; hash?: unknown; fields?: unknown };
-      if (v.source === key && typeof v.hash === 'string' && Array.isArray(v.fields)) {
-        found = { hash: baselineHash(v.hash, v.fields as Field[]), fields: v.fields as Field[] };
+      if (v.source === key && typeof v.hash === 'string' && Array.isArray(v.fields) && v.fields.every(isStoredField)) {
+        const fields = v.fields as StoredField[];
+        found = { hash: baselineHash(v.hash, fields), fields };
       }
     } catch {
       // A damaged line is skipped.
@@ -232,42 +266,21 @@ function censusLine(result: CensusResult): CensusResult {
   return line;
 }
 
-// The newest line of the source that holds counts. A failed line has no counts
-// and is skipped, so a bad day never becomes the baseline.
-export function lastOkCensusLine(text: string | null, key: string): Counts | null {
-  if (text === null) return null;
-  let found: Counts | null = null;
-  for (const raw of text.split('\n')) {
-    if (raw === '') continue;
-    try {
-      const v = JSON.parse(raw) as { source?: unknown; failure?: unknown; counts?: { lead?: unknown; unknown?: unknown } };
-      if (v.source !== key || v.failure !== undefined) continue;
-      const lead = v.counts?.lead;
-      const unknown = v.counts?.unknown;
-      if (typeof lead === 'number' && typeof unknown === 'number') found = { lead, unknown };
-    } catch {
-      // A damaged line is skipped.
-    }
-  }
-  return found;
-}
-
 // Returns true when the key produced a Census_Line.
 async function censusOne(key: string, spec: SourceSpec, deps: Deps, dataDir: string): Promise<boolean> {
   const logPath = join(dataDir, 'census.jsonl');
   let ok = false;
   let summary: string;
   let line: string;
-  let result: CensusResult | null = null;
-  let previous: Counts | null = null;
+  let prior: string | null = null;
   try {
-    result = await deps.census(spec);
+    const result = await deps.census(spec);
     summary = formatSummary(result);
     line = JSON.stringify(censusLine(result)) + '\n';
     try {
-      previous = lastOkCensusLine(await deps.files.read(logPath), key);
+      prior = await deps.files.read(logPath);
     } catch {
-      previous = null;
+      prior = null;
     }
     ok = true;
   } catch (e) {
@@ -282,18 +295,27 @@ async function censusOne(key: string, spec: SourceSpec, deps: Deps, dataDir: str
     return false;
   }
   deps.out(summary);
-  if (ok && result !== null) await flagCountDrop(key, previous, result, deps, dataDir);
+  if (ok) await flagCountDrop(key, prior, line, deps, dataDir);
   return ok;
 }
 
-async function flagCountDrop(
-  key: string,
-  previous: Counts | null,
-  result: CensusResult,
-  deps: Deps,
-  dataDir: string,
-): Promise<void> {
-  const record = countDrop(previous, { lead: result.counts.lead, unknown: result.counts.unknown }, result.takenAt);
+// The days are the store's own day rows, built by the package's dayRows from the lines the push reads,
+// so a drop here is the drop the site shows. Only drops on the day of the new line are news: earlier ones
+// were raised by earlier runs, and raising them again would bring back a flag the owner cleared.
+async function flagCountDrop(key: string, prior: string | null, line: string, deps: Deps, dataDir: string): Promise<void> {
+  const newRow = parseCensusLine(line.trimEnd());
+  if (typeof newRow === 'string') return;
+  const lines = [...(prior ?? '').split('\n'), line.trimEnd()].filter((l) => l !== '');
+  const days: CountDayInput[] = dayRows(lines)
+    .census.filter((row) => row.source === key)
+    .map((row) => ({
+      day: row.day,
+      status: row.status,
+      version: row.version ?? '',
+      counts: row.counts === null ? null : { lead: row.counts.lead, unknown: row.counts.unknown },
+    }));
+  const entries = (deps.countDrops ?? packageCountDrops)(days).filter((drop) => drop.day === newRow.day);
+  const record = toCountDropRecord(key, entries);
   if (record === null) return;
   try {
     await setCountDropFlag(deps.files, join(dataDir, 'flags.json'), key, record);
@@ -307,23 +329,25 @@ async function flagCountDrop(
 async function fieldsOne(key: string, spec: SourceSpec, deps: Deps, dataDir: string): Promise<void> {
   const fieldsPath = join(dataDir, 'fields.jsonl');
   const flagsPath = join(dataDir, 'flags.json');
-  const previous = lastSuccessful(await deps.files.read(fieldsPath), key);
+  const baseline = lastSuccessful(await deps.files.read(fieldsPath), key);
   const outcome = await fieldLine(key, spec, deps);
   // The flag goes first. If the baseline moved before a failed flag save, the
   // next run would see no change and the change would be lost.
   let changed = false;
-  if ('hash' in outcome && previous !== null && previous.hash !== outcome.hash) {
-    changed = true;
-    const diff = diffFields(previous.fields, outcome.fields);
-    try {
-      await setFlag(deps.files, flagsPath, key, {
-        since: outcome.takenAt,
-        oldHash: previous.hash,
-        newHash: outcome.hash,
-        ...diff,
-      });
-    } catch {
-      throw new Error(FLAG_SAVE_FAILED);
+  if ('hash' in outcome && baseline !== null) {
+    const decision = decideField(baseline, outcome, FINGERPRINT_SCHEME);
+    if (decision.kind === 'flag') {
+      changed = true;
+      try {
+        await setFlag(deps.files, flagsPath, key, {
+          since: outcome.takenAt,
+          oldHash: baseline.hash,
+          newHash: outcome.hash,
+          ...decision.diff,
+        });
+      } catch {
+        throw new Error(FLAG_SAVE_FAILED);
+      }
     }
   }
   if (!(await writeLine(deps.files, dataDir, fieldsPath, JSON.stringify(outcome) + '\n'))) {

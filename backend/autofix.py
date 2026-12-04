@@ -4,8 +4,18 @@ import json
 import os
 import re
 
-from . import state
-from .safefile import Refused, log_refusal, safe_append, safe_read, safe_read_tail, safe_write
+from . import dailycap, lease, state
+from .safefile import (
+    Absent,
+    Refused,
+    log_refusal,
+    open_dir,
+    read_in,
+    safe_append,
+    safe_read,
+    safe_read_tail,
+    safe_write,
+)
 
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9]{0,31}")
 
@@ -17,19 +27,23 @@ FIX_FOLDER = "/home/ubuntu/aavi-onboard"
 EVERY_SECS = 86400
 TIMEOUT_SECS = 3600
 ROUND_SECS = 600
-MAX_PER_DAY = 3
 
 FLAGS_FILE = "flags.json"
 SOURCES_FILE = "sources.json"
 LEDGER_FILE = "autofix.json"
 RUNS_FILE = "onboard-runs.jsonl"
-LOCK_NAME = "fix.lock"
-ONBOARD_JOB_PREFIX = "aavi-watch-onboard-"
+
+# A minimal turn gets no skill index, so the message itself must point at the skill.
+# Same wording as scripts/onboard.sh.
+SKILL_PATH = "/home/ubuntu/.kiro/crew/apps/aavi-watch/skills/onboard-city/SKILL.md"
+READ_FIRST = "Read this file first, then follow it."
+END_KIND = "fix-end"
 
 # Same repository and request as scripts/onboard.sh.
 GITHUB_OWNER = "ramakrishnanhulk20"
 PULLS_URL = "https://api.github.com/repos/" + GITHUB_OWNER + "/aavi/pulls"
 TOKEN_FILE = "/run/aavi-bot/token"
+MAX_TOKEN_BYTES = 4096
 
 MAX_JSON_BYTES = 1024 * 1024
 MAX_TAIL_BYTES = 8 * 1024 * 1024
@@ -56,10 +70,6 @@ def _log(ctx, word):
         ctx.logger.warning(word)
     except Exception:
         pass
-
-
-def _data_path(ctx, name):
-    return os.path.join(str(ctx.data_dir), name)
 
 
 def _state_path(name):
@@ -89,6 +99,29 @@ def _read_json(ctx, path, required):
         return {}
     try:
         raw = safe_read(path, _owner_uid(), MAX_JSON_BYTES)
+    except Refused:
+        log_refusal(ctx)
+        raise _Unreadable()
+    if len(raw) > MAX_JSON_BYTES:
+        raise _Unreadable()
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise _Unreadable()
+
+
+def _read_flags(ctx):
+    """Return the parsed flags file. Raise _Unreadable when it is missing, a link or not JSON.
+
+    The data folder is writable from the Sandbox, so every part of the path is opened
+    without following a link.
+    """
+    full = os.path.abspath(str(ctx.data_dir))
+    try:
+        with open_dir(os.path.dirname(full), os.path.basename(full)) as folder:
+            raw = read_in(folder, FLAGS_FILE, _owner_uid(), MAX_JSON_BYTES)
+    except Absent:
+        raise _Unreadable()
     except Refused:
         log_refusal(ctx)
         raise _Unreadable()
@@ -131,27 +164,42 @@ def find_job(ctx):
     return None
 
 
-def summarize_runs(lines, day):
-    owner_count = 0
-    keys_today = set()
-    marker = '"at":"' + day
+def fix_message(key):
+    # Only the key is added. Nothing from a flag reaches the prompt of an auto-approved run.
+    return SKILL_PATH + " " + READ_FIRST + " FIX " + key
+
+
+def keys_started_today(lines, day):
+    """The Source_Keys with a start line today. This counts nothing: dailycap.cap_decision owns the cap."""
+    keys = set()
     for line in lines:
         try:
             record = json.loads(line)
         except ValueError:
-            record = None
-        if isinstance(record, dict):
-            at = record.get("at")
-            if not isinstance(at, str) or not at.startswith(day):
-                continue
-            if isinstance(record.get("key"), str):
-                keys_today.add(record["key"])
-            if record.get("by") != "app":
-                owner_count += 1
-        elif marker in line:
-            # Mirrors the substring onboard.sh counts, so a damaged line is never undercounted.
-            owner_count += 1
-    return owner_count, keys_today
+            continue
+        if not isinstance(record, dict) or record.get("kind") == END_KIND:
+            continue
+        at = record.get("at")
+        if isinstance(at, str) and at.startswith(day) and isinstance(record.get("key"), str):
+            keys.add(record["key"])
+    return keys
+
+DIFF_LISTS = ("added", "removed", "changedTypes", "changedCodes")
+
+
+def names_change(rec):
+    """The one rule for "this flag names a change". src/flags.ts holds the same rule as flagNamesChange.
+
+    A flag written by 0.5.0 has no changedCodes list, so for it the two hashes decide.
+    """
+    if not isinstance(rec, dict) or rec.get("kind") == "count-drop":
+        return False
+    # A record whose hash is not a string is malformed and never names a change.
+    if not isinstance(rec.get("oldHash"), str) or not isinstance(rec.get("newHash"), str):
+        return False
+    if not isinstance(rec.get("changedCodes"), list):
+        return rec.get("oldHash") != rec.get("newHash")
+    return any(isinstance(rec.get(name), list) and len(rec[name]) > 0 for name in DIFF_LISTS)
 
 
 def choose_key(flags, source_keys, ledger, keys_today, day):
@@ -162,6 +210,9 @@ def choose_key(flags, source_keys, ledger, keys_today, day):
         if key not in source_keys:
             continue
         if not isinstance(record, dict):
+            continue
+        # A count drop starts no agent, and a flag that names no change has nothing to fix.
+        if not names_change(record):
             continue
         since, new_hash = record.get("since"), record.get("newHash")
         if not isinstance(since, str):
@@ -195,7 +246,7 @@ def _append_run(now_text, key):
 def _read_inputs(ctx, memory):
     """Return (flags, source_keys, working_ledger, file_ledger) or None to stay idle."""
     try:
-        flags = _read_json(ctx, _data_path(ctx, FLAGS_FILE), True)
+        flags = _read_flags(ctx)
         sources = _read_json(ctx, SOURCES_LIST_PATH, True)
         file_ledger = _read_json(ctx, _state_path(LEDGER_FILE), False)
     except _Unreadable:
@@ -223,6 +274,7 @@ def _has_our_shape(job):
         and _job_field(job, "enabled") is False
         and _job_field(job, "timeout_secs") == TIMEOUT_SECS
         and _job_field(job, "persistent_session") is False
+        and _job_field(job, "minimal_context") is True
     )
 
 
@@ -236,17 +288,91 @@ def _is_ours_before_update(job):
     return _has_our_shape(job) and _job_field(job, "project_path") in (None, "", FIX_FOLDER)
 
 
-def _any_running(ctx):
-    """True when any aavi agent job, the App's own or an owner's onboard job, is running."""
-    for job in ctx.cron.list_jobs():
-        name = _job_field(job, "name")
-        if not isinstance(name, str):
-            continue
-        if name in JOB_NAMES or name.rsplit("/", 1)[-1].startswith(ONBOARD_JOB_PREFIX):
-            status = _job_field(job, "last_status")
-            if isinstance(status, str) and status.lower() == "running":
-                return True
-    return False
+def _instant(value):
+    """Turn a Crew timestamp into an aware datetime, or None. Crew may report text or epoch seconds."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, datetime.datetime):
+        moment = value
+    elif isinstance(value, (int, float)):
+        try:
+            return datetime.datetime.fromtimestamp(value, datetime.timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    elif isinstance(value, str):
+        text = value.strip()
+        if text[-1:] in ("Z", "z"):
+            text = text[:-1] + "+00:00"
+        try:
+            moment = datetime.datetime.fromisoformat(text)
+        except ValueError:
+            return None
+    else:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return moment
+
+
+def _started_by_app(ctx, held, memory):
+    """True when a Run_Start_Record shows that the App started this key at this lease start.
+
+    Crew answers False when another run is already in flight, and the lease stays for it.
+    That run's end must not free the lease, so only a record written after a True answer counts.
+    """
+    entry = (memory or {}).get(held["key"])
+    if isinstance(entry, dict) and entry.get("startedAt") == held["startedAt"]:
+        return True
+    try:
+        ledger = _read_json(ctx, _state_path(LEDGER_FILE), False)
+    except _Unreadable:
+        return False
+    entry = ledger.get(held["key"]) if isinstance(ledger, dict) else None
+    return isinstance(entry, dict) and entry.get("startedAt") == held["startedAt"]
+
+
+def _finish_if_ended(ctx, now=None, memory=None):
+    """Record the end of the App's own run and free its lease.
+
+    Crew reports no status while a run is in progress, so a set status newer than the
+    lease start is the only sign that the run is over.
+    """
+    try:
+        held = lease.read_lease(state.STATE_FOLDER)
+    except lease.LeaseHeld:
+        return
+    if held is None or held.get("by") != "app":
+        return
+    job = find_job(ctx)
+    if job is None:
+        return
+    status = _job_field(job, "last_status")
+    ran = _instant(_job_field(job, "last_run_ts"))
+    started = _instant(held["startedAt"])
+    if status is None or ran is None or started is None or ran <= started:
+        return
+    if not _started_by_app(ctx, held, memory):
+        return
+    stamp = (now if now is not None else CLOCK()).astimezone(datetime.timezone.utc)
+    line = json.dumps(
+        {
+            "at": stamp.strftime(TIME_FORMAT),
+            "key": held["key"],
+            "kind": END_KIND,
+            "status": status if isinstance(status, str) else str(status),
+            "startedAt": held["startedAt"],
+        },
+        separators=(",", ":"),
+    )
+    try:
+        safe_append(_state_path(RUNS_FILE), (line + "\n").encode("utf-8"))
+    except (Refused, OSError):
+        _log(ctx, "end-record-failed")
+        return
+    lease.remove_lease(
+        state.STATE_FOLDER,
+        {"by": "app", "key": held["key"], "startedAt": held["startedAt"]},
+    )
 
 
 async def _open_pr_listed(session, headers, branch):
@@ -272,7 +398,7 @@ async def open_pr_check(key):
 
         headers = {"Accept": "application/vnd.github+json"}
         try:
-            token = safe_read(TOKEN_FILE, _owner_uid(), 4096).decode("utf-8").strip()
+            token = safe_read(TOKEN_FILE, 0, MAX_TOKEN_BYTES).decode("utf-8").strip()
         except (Refused, UnicodeDecodeError):
             token = ""
         if token:
@@ -302,29 +428,34 @@ async def run_round(ctx, now, memory):
         log_refusal(ctx)
         return "idle"
 
-    inputs = _read_inputs(ctx, memory)
+    _finish_if_ended(ctx, now, memory)
+
+    inputs = await asyncio.to_thread(_read_inputs, ctx, memory)
     if inputs is None:
         return "idle"
     flags, source_keys, ledger = inputs
 
     try:
-        lines = _read_tail_lines(ctx, _state_path(RUNS_FILE))
+        lines = await asyncio.to_thread(_read_tail_lines, ctx, _state_path(RUNS_FILE))
     except _Unreadable:
         return "idle"
-    owner_count, keys_today = summarize_runs(lines, day)
+    keys_today = keys_started_today(lines, day)
 
-    ledger_today = sum(
-        1
-        for entry in ledger.values()
-        if isinstance(entry, dict)
-        and isinstance(entry.get("startedAt"), str)
-        and entry["startedAt"].startswith(day)
-    )
-    if owner_count + ledger_today >= MAX_PER_DAY:
+    # Decided from the two files now, never from a count in memory, so a restart or a failed
+    # write cannot change the answer. onboard.sh asks the same function.
+    try:
+        capped = await asyncio.to_thread(dailycap.cap_for_state, state.STATE_FOLDER, day)
+    except (OSError, ValueError):
         return "idle"
-
+    if capped:
+        return "idle"
     # Every gate is read fresh each Round. Any one failing leaves the Round idle with no side effect.
-    if _any_running(ctx) or state.lock_held(_state_path(LOCK_NAME)):
+    # Checked before the network call. write_lease below repeats it atomically.
+    try:
+        existing = lease.read_lease(state.STATE_FOLDER)
+    except lease.LeaseHeld:
+        return "idle"
+    if existing is not None and not lease.is_expired(existing, now.astimezone(datetime.timezone.utc)):
         return "idle"
 
     key = choose_key(flags, source_keys, ledger, keys_today, day)
@@ -342,14 +473,34 @@ async def run_round(ctx, now, memory):
         return "idle"
     job_id = _job_field(job, "id")
 
-    # One call, so the message and the folder are set together. The run is
-    # auto-approved, so it must never start on a job that is not exactly ours.
-    await ctx.cron.update_job_async(job_id, message="FIX " + key, project_path=FIX_FOLDER)
-    if not _is_ours(find_job(ctx)):
-        _log(ctx, "job-mismatch")
+    # The lease comes first so no other starter can begin a session while this one starts.
+    try:
+        lease.write_lease(state.STATE_FOLDER, "fix", key, now, "app")
+    except lease.LeaseHeld:
+        _log(ctx, "held")
         return "idle"
-    started = await ctx.cron.run_job_async(job_id)
+    except (OSError, ValueError):
+        _log(ctx, "lease-failed")
+        return "idle"
+
+    own = {"by": "app", "key": key, "startedAt": now_text}
+    try:
+        # One call, so the message and the folder are set together. The run is
+        # auto-approved, so it must never start on a job that is not exactly ours.
+        await ctx.cron.update_job_async(job_id, message=fix_message(key), project_path=FIX_FOLDER)
+        if not _is_ours(find_job(ctx)):
+            _log(ctx, "job-mismatch")
+            lease.remove_lease(state.STATE_FOLDER, own)
+            return "idle"
+        started = await ctx.cron.run_job_async(job_id)
+    except BaseException:
+        # An error or a cancel means no run began, so nothing else may hold the lease.
+        lease.remove_lease(state.STATE_FOLDER, own)
+        raise
     if started is not True:
+        # Crew answers False when a run is already in flight. That run is not ours, so the
+        # lease stays until it expires.
+        _log(ctx, "busy")
         return "retry"
 
     entry = {"newHash": flags[key]["newHash"], "startedAt": now_text}
@@ -397,9 +548,10 @@ async def ensure_job(ctx):
     job_id = _id_of(job) if job is not None else _id_of(created)
     if job_id is None:
         raise RuntimeError("no job id")
-    # Every startup, not only after creation: a first start that died between the two
+    # add_job_async in Crew 0.13.1 rejects minimal_context, so it is set here, and on
+    # every startup, not only after creation: a first start that died between the two
     # calls would otherwise leave the auto-approved agent without its project folder.
-    await ctx.cron.update_job_async(job_id, project_path=FIX_FOLDER)
+    await ctx.cron.update_job_async(job_id, project_path=FIX_FOLDER, minimal_context=True)
 
 
 async def _loop(ctx, clock, sleep):
@@ -440,6 +592,11 @@ async def on_startup(ctx):
             await ensure_job(ctx)
         except Exception:
             _log(ctx, "setup-failed")
+        try:
+            # Picks up a lease left from before a restart.
+            _finish_if_ended(ctx)
+        except Exception:
+            _log(ctx, "round-failed")
         if _task is not None and not _task.done():
             return
         _task = asyncio.get_running_loop().create_task(_loop(ctx, CLOCK, SLEEP))

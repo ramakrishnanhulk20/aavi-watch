@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parseArgs } from '../src/push/args.js';
 import { runWith } from './helpers/pushDoubles.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 const segment = fc.stringMatching(/^[a-z0-9._-]{1,12}$/);
 const absolutePath = fc.array(segment, { minLength: 0, maxLength: 4 }).map((parts) => '/' + parts.join('/'));
@@ -79,7 +80,7 @@ describe('census-push arguments', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   describe('fixed cases', () => {
     it.each([

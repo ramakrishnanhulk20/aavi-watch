@@ -243,7 +243,6 @@ export interface FakeDb extends FakeDbClient {
 }
 
 const INSERT_RE = /^INSERT INTO (\w+) \(([^)]*)\) VALUES /;
-const LATER_RE = /^SELECT 1 FROM (\w+) WHERE source = \$1 AND day::text = \$2 AND status = 'ok' AND taken_at > \$3 LIMIT 1$/;
 const SELECT_RE = /^SELECT (.+?) FROM (\w+) /s;
 
 function asStored(columns: readonly string[], values: readonly unknown[]): Record<string, unknown> {
@@ -326,17 +325,6 @@ export function fakeDb(options: FakeDbOptions = {}): FakeDb {
           }
         }
         return { rowCount: added, rows: [] };
-      }
-      const later = LATER_RE.exec(text);
-      if (later) {
-        mayThrow('select');
-        const row = table(later[1]).get(`${String(values[0])}|${String(values[1])}`);
-        const found =
-          row !== undefined &&
-          row.status === 'ok' &&
-          row.taken_at instanceof Date &&
-          row.taken_at.getTime() > Date.parse(String(values[2]));
-        return { rowCount: found ? 1 : 0, rows: found ? [{ '?column?': 1 }] : [] };
       }
       const select = SELECT_RE.exec(text);
       if (select) {

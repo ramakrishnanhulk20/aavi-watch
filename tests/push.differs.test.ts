@@ -51,26 +51,36 @@ describe('read-back', () => {
     expect(differsLines(result.out)).toEqual([]);
   });
 
-  it('adds the later-ok marker when the stored row is a success taken after the file row', async () => {
-    const { result } = await twice(
-      censusLine({ source, takenAt: stampAt(0, 9) }),
-      censusLine({ source, takenAt: stampAt(0, 7) }),
+  it('adds the later-ok marker when the file holds a failure line before a success line for the day', async () => {
+    const db = fakeDb();
+    await runPosix({ census: jsonl([censusLine({ source, takenAt: stampAt(0, 9), counts: [9, 2, 3, 4] })]), fields: '' }, { db });
+    const result = await runPosix(
+      {
+        census: jsonl([censusFailureLine({ source, takenAt: stampAt(0, 6) }), censusLine({ source, takenAt: stampAt(0, 7) })]),
+        fields: '',
+      },
+      { db },
     );
     expect(differsLines(result.out)).toEqual([`differs ${source} ${day} later-ok`]);
   });
 
-  it('adds no marker when the stored row is a failure, even if it is later', async () => {
-    const { result } = await twice(
-      censusFailureLine({ source, takenAt: stampAt(0, 9) }),
-      censusLine({ source, takenAt: stampAt(0, 7) }),
+  it('adds no marker when the file holds the success line before the failure line', async () => {
+    const db = fakeDb();
+    await runPosix({ census: jsonl([censusLine({ source, takenAt: stampAt(0, 9), counts: [9, 2, 3, 4] })]), fields: '' }, { db });
+    const result = await runPosix(
+      {
+        census: jsonl([censusLine({ source, takenAt: stampAt(0, 7) }), censusFailureLine({ source, takenAt: stampAt(0, 8) })]),
+        fields: '',
+      },
+      { db },
     );
     expect(differsLines(result.out)).toEqual([`differs ${source} ${day}`]);
   });
 
-  it('adds no marker when the stored success row is earlier than the file row', async () => {
+  it('adds no marker from the stored row, whatever it holds', async () => {
     const { result } = await twice(
-      censusLine({ source, takenAt: stampAt(0, 7) }),
       censusLine({ source, takenAt: stampAt(0, 9) }),
+      censusLine({ source, takenAt: stampAt(0, 7) }),
     );
     expect(differsLines(result.out)).toEqual([`differs ${source} ${day}`]);
   });
@@ -91,9 +101,8 @@ describe('read-back', () => {
     expect(differsLines(result.out)).toEqual([`differs ${source} ${day}`]);
     expect(db.stored('census_days').get(`${source}|${day}`)).toEqual(stored);
     expect(sent.filter((q) => q.text.startsWith('INSERT'))).toHaveLength(2);
-    expect(sent.filter((q) => q.text.startsWith('SELECT'))).toHaveLength(3);
-    expect(sent.filter((q) => q.text.startsWith('SELECT 1 '))).toHaveLength(1);
-    expect(sent).toHaveLength(5);
+    expect(sent.filter((q) => q.text.startsWith('SELECT'))).toHaveLength(2);
+    expect(sent).toHaveLength(4);
     expect(sent.some((q) => /UPDATE|DELETE|BEGIN|COMMIT/i.test(q.text))).toBe(false);
   });
 

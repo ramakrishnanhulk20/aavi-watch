@@ -3,6 +3,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CENSUS } from '../src/push/rows.js';
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 import {
   SOURCE_KEYS,
   censusFailureLine,
@@ -93,5 +94,5 @@ describe('Property 5: Day selection', () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 });

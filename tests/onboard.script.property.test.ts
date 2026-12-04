@@ -7,6 +7,8 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { pointToolsAt } from "./helpers/onboardCopy.js";
+import { PROCESS_TEST_TIMEOUT } from "./helpers/timeout.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const scriptSource = readFileSync(join(repoRoot, "scripts", "onboard.sh"), "utf8").replace(/\r\n/g, "\n");
@@ -26,6 +28,9 @@ const fwd = (p: string) => p.replace(/\\/g, "/");
 
 const KEY_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
 const GOOD_ID = "abc123";
+const READ_FIRST =
+  "/home/ubuntu/.kiro/crew/apps/aavi-watch/skills/onboard-city/SKILL.md Read this file first, then follow it.";
+const FETCH_FIRST = "Before anything else, run git fetch origin main and start your work from origin/main.";
 const CLONE_PATH = "/home/ubuntu/aavi-onboard";
 const TODAY = () => new Date().toISOString().slice(0, 10);
 
@@ -33,6 +38,12 @@ function writeTool(dir: string, name: string, body: string): void {
   const file = join(dir, name);
   writeFileSync(file, `#!/bin/sh\n${body}\n`);
   chmodSync(file, 0o755);
+}
+
+// The fake answers the daily-cap call from files in the state folder (default: ok, exit 0).
+// Any other python3 call, the lease write, succeeds quietly.
+function capPython(f: string): string {
+  return `case "$*" in\n  *dailycap.py*)\n    if [ -f "${f}/cap_out" ]; then cat "${f}/cap_out"; else echo ok; fi\n    if [ -f "${f}/cap_code" ]; then exit "$(cat "${f}/cap_code")"; fi\n    exit 0 ;;\n  *lease.py*) [ -f "${f}/lease_held" ] && exit 1 ;;\nesac\nexit 0`;
 }
 
 interface Sandbox {
@@ -60,6 +71,7 @@ function makeSandbox(openPrefix: string, priorToday: number, priorOld: number): 
     `${logArgs("curl")}\ncat > /dev/null\nopen=$(cat "${f}/open")\ncase "$*" in\n  *"crew/$open-"*) echo '[{"number":7}]' ;;\n  *) echo '[]' ;;\nesac`,
   );
   writeTool(fake, "git", logArgs("git"));
+  writeTool(fake, "python3", capPython(f));
   writeTool(
     fake,
     "kirocrew",
@@ -72,9 +84,8 @@ function makeSandbox(openPrefix: string, priorToday: number, priorOld: number): 
   const token = join(root, "token");
   writeFileSync(token, "fake-token-value\n");
   const script = join(root, "onboard.sh");
-  const patched = scriptSource
+  const patched = pointToolsAt(scriptSource, fake)
     .replace(/^TOKEN_FILE=\/run\/aavi-bot\/token$/m, `TOKEN_FILE=${fwd(token)}`)
-    .replace(/^CLONE=.*$/m, `CLONE=${CLONE_PATH}`)
     .replace(/^STATE_DIR=.*$/m, `STATE_DIR=${fwd(join(root, "aavi-state"))}`);
   writeFileSync(script, patched);
 
@@ -86,6 +97,7 @@ function makeSandbox(openPrefix: string, priorToday: number, priorOld: number): 
   for (let i = 0; i < priorOld; i++) lines.push(`{"at":"2000-01-01T00:00:0${i % 10}Z","key":"old","kind":"onboard"}`);
   for (let i = 0; i < priorToday; i++) lines.push(`{"at":"${TODAY()}T00:00:0${i % 10}Z","key":"prior","kind":"fix"}`);
   if (lines.length > 0) writeFileSync(runsFile, lines.join("\n") + "\n");
+  if (priorToday >= 3) writeFileSync(join(state, "cap_out"), "limit\n");
   return { root, fake, home, script, runsFile };
 }
 
@@ -107,7 +119,7 @@ function runScript(sb: Sandbox, args: string[]) {
   const env: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(process.env)) if (!/^path$/i.test(k)) env[k] = v;
   const base = process.platform === "win32" ? dirname(SH) : (process.env.PATH ?? "/usr/bin:/bin");
-  env.PATH = [sb.fake, base].join(delimiter);
+  env.PATH = base;
   env.HOME = process.platform === "win32" ? fwd(sb.home) : sb.home;
   // Windows drops everything from a newline on when an argument is passed to sh, so
   // the arguments travel in the environment and an outer sh hands them to the script.
@@ -116,6 +128,14 @@ function runScript(sb: Sandbox, args: string[]) {
   });
   const quoted = args.map((_, i) => `"$ONBOARD_ARG${i + 1}"`).join(" ");
   return spawnSync(SH, ["-c", `sh "${fwd(sb.script)}" ${quoted}`], { env, encoding: "utf8", timeout: 60_000 });
+}
+
+function realPython(): string | null {
+  for (const name of ["python3", "python"]) {
+    const r = spawnSync(name, ["-c", "import sys;print(sys.executable)"], { encoding: "utf8" });
+    if (r.status === 0 && r.stdout.trim() !== "") return r.stdout.trim();
+  }
+  return null;
 }
 
 const lower = "abcdefghijklmnopqrstuvwxyz".split("");
@@ -201,10 +221,10 @@ describe("onboard.sh (Property 6)", () => {
             }
 
             expect(r.status).toBe(0);
-            expect(callsOf(sb, "git")).toEqual([["-C", CLONE_PATH, "fetch", "origin", "main"]]);
+            expect(callsOf(sb, "git")).toEqual([]);
             expect(cron.length).toBe(3);
             const add = cron[0];
-            const request = kind === "ONBOARD" ? `ONBOARD ${key} https://example.org/lead` : `FIX ${key}`;
+            const request = `${READ_FIRST} ${FETCH_FIRST} ${kind === "ONBOARD" ? `ONBOARD ${key} https://example.org/lead` : `FIX ${key}`}`;
             expect(add.slice(0, 2)).toEqual(["cron", "add"]);
             expect(add[2]).toMatch(new RegExp(`^aavi-watch-onboard-${key}-\\d{14}$`));
             expect(add.slice(3)).toEqual([
@@ -218,6 +238,7 @@ describe("onboard.sh (Property 6)", () => {
               "--timeout-secs",
               "3600",
               "--no-persistent-session",
+              "--minimal-context",
               "--every",
               "86400",
             ]);
@@ -302,23 +323,20 @@ describe("onboard.sh (Property 6)", () => {
     }
   }, 120_000);
 
-  it("refuses a FIX run while the lock is held and leaves ONBOARD alone, and frees the lock after every FIX run", () => {
+  it("prints held and starts no job when the lease is held, for either form", () => {
     fc.assert(
-      fc.property(goodKey, openPrefix, fc.boolean(), (key, open, held) => {
-        const sb = makeSandbox(open, 0, 0);
-        const lock = join(sb.runsFile, "..", "fix.lock");
+      fc.property(form, goodKey, fc.boolean(), (kind, key, held) => {
+        const sb = makeSandbox("none", 0, 0);
         try {
-          if (held) writeFileSync(lock, "");
-          const fix = runScript(sb, ["FIX", key]);
+          if (held) writeFileSync(join(sb.root, "state", "lease_held"), "");
+          const r = runScript(sb, argsFor(kind, key));
           if (held) {
-            expect(fix.status).toBe(1);
-            expect(fix.stderr.trim()).toBe("onboard: refused lock-held");
-            expect(callsOf(sb, "curl")).toEqual([]);
+            expect(r.status).toBe(1);
+            expect(r.stdout.trim()).toBe("held");
             expect(callsOf(sb, "kirocrew")).toEqual([]);
-            expect(existsSync(lock)).toBe(true);
+            expect(existsSync(sb.runsFile)).toBe(false);
           } else {
-            expect(existsSync(lock)).toBe(false);
-            expect(fix.status).toBe(open === "none" ? 0 : 1);
+            expect(r.status).toBe(0);
           }
         } finally {
           rmSync(sb.root, { recursive: true, force: true });
@@ -328,10 +346,74 @@ describe("onboard.sh (Property 6)", () => {
     );
   }, 300_000);
 
+  // Property 47: any answer other than exactly ok or limit with exit 0 refuses with cap-unknown.
+  it(
+    "maps the daily-cap answer to daily-limit, a normal run or cap-unknown",
+    () => {
+      const answer = fc.constantFrom("ok", "limit", "ok\n", "limit\n", "", "Limit", "OK", "ok ok", "yes", "limit\nok", "1");
+      fc.assert(
+        fc.property(form, goodKey, answer, fc.constantFrom(0, 1, 2), (kind, key, out, code) => {
+          const sb = makeSandbox("none", 0, 0);
+          try {
+            const st = join(sb.root, "state");
+            writeFileSync(join(st, "cap_out"), out);
+            writeFileSync(join(st, "cap_code"), String(code));
+            const r = runScript(sb, argsFor(kind, key));
+            const word = out.replace(/\n+$/, "");
+            if (code === 0 && word === "ok") {
+              expect(r.status).toBe(0);
+              expect(callsOf(sb, "kirocrew").length).toBe(3);
+            } else {
+              expect(r.status).toBe(1);
+              expect(r.stderr.trim()).toBe(`onboard: refused ${code === 0 && word === "limit" ? "daily-limit" : "cap-unknown"}`);
+              expect(r.stdout).toBe("");
+              expect(callsOf(sb, "kirocrew")).toEqual([]);
+              expect(existsSync(sb.runsFile)).toBe(false);
+            }
+          } finally {
+            rmSync(sb.root, { recursive: true, force: true });
+          }
+        }),
+        { numRuns: 60 },
+      );
+    },
+    900_000,
+  );
+
+  it("lets the owner run on the ledger {app start, app end, owner start}: 2 of 3", () => {
+    const interpreter = realPython();
+    if (interpreter === null) return;
+    const sb = makeSandbox("none", 0, 0);
+    try {
+      const day = TODAY();
+      writeFileSync(
+        sb.runsFile,
+        [
+          `{"at":"${day}T01:00:00Z","key":"a","kind":"fix","by":"app"}`,
+          `{"at":"${day}T02:00:00Z","key":"a","kind":"fix-end","by":"app"}`,
+          `{"at":"${day}T03:00:00Z","key":"b","kind":"fix"}`,
+        ].join("\n") + "\n",
+      );
+      const dailycap = fwd(join(repoRoot, "backend", "dailycap.py"));
+      const stateFolder = fwd(join(sb.root, "aavi-state"));
+      writeTool(
+        sb.fake,
+        "python3",
+        `case "$*" in\n  *dailycap.py*) exec "${fwd(interpreter)}" -I "${dailycap}" check --state-dir "${stateFolder}" ;;\nesac\nexit 0`,
+      );
+      const r = runScript(sb, ["FIX", "k"]);
+      expect(r.stderr).toBe("");
+      expect(r.status).toBe(0);
+      expect(callsOf(sb, "kirocrew").length).toBe(3);
+    } finally {
+      rmSync(sb.root, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it("pins the pass path", () => {
     expect(scriptSource).toMatch(/^TOKEN_FILE=\/run\/aavi-bot\/token$/m);
   });
-});
+}, PROCESS_TEST_TIMEOUT);
 
 const URL_PREFIX = "https://";
 const urlChars = "abcdefghijklmnopqrstuvwxyz0123456789/.-_?=&%".split("");
@@ -368,7 +450,7 @@ describe("onboard.sh url check", () => {
             const r = runScript(sb, ["ONBOARD", "k", candidate]);
             if (good) {
               expect(r.status).toBe(0);
-              expect(callsOf(sb, "kirocrew")[0][3]).toBe(`ONBOARD k ${candidate}`);
+              expect(callsOf(sb, "kirocrew")[0][3]).toBe(`${READ_FIRST} ${FETCH_FIRST} ONBOARD k ${candidate}`);
             } else {
               expect(r.status).toBe(1);
               expect(r.stderr.trim()).toBe("onboard: refused bad-url");
@@ -407,4 +489,4 @@ describe("onboard.sh url check", () => {
       rmSync(sb.root, { recursive: true, force: true });
     }
   }, 60_000);
-});
+}, PROCESS_TEST_TIMEOUT);

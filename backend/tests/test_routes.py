@@ -51,6 +51,7 @@ class FakeCron:
 
     async def set_enabled_async(self, job_id, enabled):
         self.calls.append((job_id, enabled))
+        return True
 
 
 def snapshot(folder):

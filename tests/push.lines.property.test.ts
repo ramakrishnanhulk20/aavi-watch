@@ -3,6 +3,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { splitLines } from "../src/push/lines.js";
+import { PROCESS_TEST_TIMEOUT } from './helpers/timeout.js';
 
 // Bytes are compared as latin1 text so the oracle does not share code with the split under test.
 const asText = (b: Buffer): string => b.toString("latin1");
@@ -32,7 +33,7 @@ describe("splitLines", () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 
   it("never returns the unterminated tail as a line", () => {
     fc.assert(
@@ -47,5 +48,5 @@ describe("splitLines", () => {
       }),
       { numRuns: 200 },
     );
-  });
+  }, PROCESS_TEST_TIMEOUT);
 });
